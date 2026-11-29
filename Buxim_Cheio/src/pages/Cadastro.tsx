@@ -7,18 +7,72 @@ function Cadastro() {
   const [nome, setNome] = useState("");
   const [email, setEmail] = useState("");
   const [senha, setSenha] = useState("");
+  const [confirmarSenha, setConfirmarSenha] = useState("");
+  const [erro, setErro] = useState("");
+  const [carregando, setCarregando] = useState(false);
+
   const navigate = useNavigate();
 
-  function handleCadastro(event: React.FormEvent<HTMLFormElement>) {
+  async function handleCadastro(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    setErro("");
 
-    if (
-      nome.trim() !== "" &&
-      email.trim() !== "" &&
-      senha.trim() !== ""
-    ) {
-      alert("Cadastro provisório realizado com sucesso!");
+    if (senha !== confirmarSenha) {
+      setErro("As senhas não coincidem.");
+      return;
+    }
+
+    try {
+      setCarregando(true);
+
+      const resposta = await fetch(
+        "http://localhost:8080/api/auth/cadastro",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            nome: nome.trim(),
+            email: email.trim(),
+            senha,
+            confirmarSenha,
+          }),
+        }
+      );
+
+      const textoResposta = await resposta.text();
+
+      let dados: any = {};
+
+      if (textoResposta) {
+        try {
+          dados = JSON.parse(textoResposta);
+        } catch {
+          dados = {};
+        }
+      }
+
+      if (!resposta.ok) {
+        throw new Error(
+          dados.detail ||
+          dados.message ||
+          dados.error ||
+          textoResposta ||
+          `Erro ao realizar cadastro. Código: ${resposta.status}`
+        );
+      }
+
+      alert("Conta criada com sucesso!");
       navigate("/");
+    } catch (error) {
+      if (error instanceof Error) {
+        setErro(error.message);
+      } else {
+        setErro("Erro ao conectar com o servidor.");
+      }
+    } finally {
+      setCarregando(false);
     }
   }
 
@@ -67,8 +121,30 @@ function Cadastro() {
             />
           </div>
 
-          <button type="submit" className="cadastro-button">
-            Criar conta
+          <div className="form-group">
+            <label htmlFor="confirmar-senha">Confirmar senha</label>
+            <input
+              type="password"
+              id="confirmar-senha"
+              placeholder="Digite sua senha novamente"
+              value={confirmarSenha}
+              onChange={(event) => setConfirmarSenha(event.target.value)}
+              required
+            />
+          </div>
+
+          {erro && (
+            <p role="alert" style={{ color: "red" }}>
+              {erro}
+            </p>
+          )}
+
+          <button
+            type="submit"
+            className="cadastro-button"
+            disabled={carregando}
+          >
+            {carregando ? "Cadastrando..." : "Criar conta"}
           </button>
         </form>
 
