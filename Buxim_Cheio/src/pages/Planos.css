@@ -426,6 +426,82 @@
   background: #8c2a1f;
 }
 
+/* BUSCA DE RECEITAS E ESCOLHAS RECENTES */
+
+.busca-lista {
+  list-style: none;
+  padding: 0;
+  margin: 12px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.busca-lista li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+  border: 1px solid #d6e2da;
+  border-radius: 10px;
+}
+
+.busca-lista img {
+  width: 56px;
+  height: 56px;
+  object-fit: cover;
+  border-radius: 8px;
+}
+
+.busca-lista span {
+  flex: 1;
+  font-size: 14px;
+}
+
+.escolhas-recentes {
+  margin: 16px 0;
+}
+
+.escolhas-titulo {
+  font-size: 14px;
+  font-weight: 600;
+  margin: 0 0 8px;
+}
+
+.escolhas-lista {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.escolha-item {
+  padding: 6px 12px;
+  border: 1px solid #b9cbbf;
+  border-radius: 999px;
+  background: #ffffff;
+  color: inherit;
+  cursor: pointer;
+  font-size: 13px;
+}
+
+.receita-escolhida {
+  font-size: 14px;
+  margin: 8px 0;
+}
+
+[data-theme="escuro"] .busca-lista li {
+  border-color: #3a4a40;
+}
+
+[data-theme="escuro"] .escolha-item {
+  background: #121a15;
+  border-color: #3a4a40;
+  color: #e6efe8;
+}
+
 /* RESPONSIVIDADE */
 
 @media (max-width: 600px) {

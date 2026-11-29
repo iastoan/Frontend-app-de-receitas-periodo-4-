@@ -1,3 +1,5 @@
+import { lerUsuario } from "./sessaoService";
+
 const API_URL: string = import.meta.env.VITE_API_URL ?? "http://localhost:8080";
 
 export type TipoRefeicao = "CAFE_DA_MANHA" | "LANCHE" | "ALMOCO" | "JANTAR";
@@ -42,7 +44,10 @@ export interface NovaRefeicao {
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${API_URL}${path}`, {
-    headers: { "Content-Type": "application/json" },
+    headers: {
+      "Content-Type": "application/json",
+      "X-Usuario-Id": String(lerUsuario()?.id ?? ""),
+    },
     ...init,
   });
 

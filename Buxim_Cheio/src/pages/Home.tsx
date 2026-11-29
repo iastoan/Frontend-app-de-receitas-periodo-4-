@@ -1,5 +1,6 @@
 import { useNavigate } from "react-router-dom";
 import "./Home.css";
+import { lerUsuario } from "../services/sessaoService";
 
 function Home() {
   const navigate = useNavigate();
@@ -73,7 +74,7 @@ function Home() {
           </div>
 
           <div className="user-profile">
-            <span>Olá, usuário!</span>
+            <span>Olá, {lerUsuario()?.nome ?? "usuário"}!</span>
           </div>
         </header>
 

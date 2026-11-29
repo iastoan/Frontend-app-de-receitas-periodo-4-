@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import "./Home.css";
 import "./Configuracoes.css";
+import { lerUsuario } from "../services/sessaoService";
 
 const MENU = [
   { label: "Início", path: "/home" },
@@ -155,7 +156,7 @@ function Configuracoes() {
           </div>
 
           <div className="user-profile">
-            <span>Olá, usuário!</span>
+            <span>Olá, {lerUsuario()?.nome ?? "usuário"}!</span>
           </div>
         </header>
 

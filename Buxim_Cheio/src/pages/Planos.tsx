@@ -10,7 +10,8 @@ import {
   type ReceitaResumo,
   type TipoRefeicao,
 } from "../services/planoService";
-import { receitaService } from "../services/receitaService";
+import { receitaService, type ResultadoBusca } from "../services/receitaService";
+import { lerUsuario } from "../services/sessaoService";
 
 const MENU = [
   { label: "Início", path: "/home" },
@@ -70,24 +71,36 @@ function semanasDoPeriodo(dias: Date[]): (Date | null)[][] {
 
 function Planos() {
   const navigate = useNavigate();
+  const usuario = lerUsuario();
 
   const [planos, setPlanos] = useState<Plano[]>([]);
   const [planoAtivo, setPlanoAtivo] = useState<PlanoDetalhe | null>(null);
-  const [receitas, setReceitas] = useState<ReceitaResumo[]>([]);
+  const [recentes, setRecentes] = useState<ReceitaResumo[]>([]);
   const [erro, setErro] = useState<string | null>(null);
   const [confirmarExclusao, setConfirmarExclusao] = useState(false);
 
   const [novoPlano, setNovoPlano] = useState({ nome: "", dataInicio: "", dataFim: "" });
+
+  // Pesquisa de receitas (Spoonacular)
+  const [textoBusca, setTextoBusca] = useState("");
+  const [resultados, setResultados] = useState<ResultadoBusca[]>([]);
+  const [buscando, setBuscando] = useState(false);
+
+  // Receita já escolhida e salva no nosso banco, pronta para o plano
+  const [receitaEscolhida, setReceitaEscolhida] = useState<ReceitaResumo | null>(null);
   const [novaRefeicao, setNovaRefeicao] = useState({
     data: "",
     tipoRefeicao: "ALMOCO" as TipoRefeicao,
-    receitaId: "",
   });
 
   useEffect(() => {
     planoService.listar().then(setPlanos).catch((e: Error) => setErro(e.message));
-    receitaService.listarSalvas().then(setReceitas).catch(() => setReceitas([]));
+    carregarRecentes();
   }, []);
+
+  function carregarRecentes() {
+    receitaService.listarRecentes().then(setRecentes).catch(() => setRecentes([]));
+  }
 
   function abrirPlano(id: number) {
     setErro(null);
@@ -113,19 +126,47 @@ function Planos() {
       .catch((e: Error) => setErro(e.message));
   }
 
+  function buscarReceitas(evento: FormEvent) {
+    evento.preventDefault();
+    if (textoBusca.trim() === "") return;
+    setErro(null);
+    setBuscando(true);
+    receitaService
+      .buscar(textoBusca.trim())
+      .then(setResultados)
+      .catch((e: Error) => setErro(e.message))
+      .finally(() => setBuscando(false));
+  }
+
+  function escolherResultado(resultado: ResultadoBusca) {
+    setErro(null);
+    receitaService
+      .importar(resultado.id)
+      .then((receita) => {
+        setReceitaEscolhida(receita);
+        setResultados([]);
+        setTextoBusca("");
+      })
+      .catch((e: Error) => setErro(e.message));
+  }
+
   function adicionarRefeicao(evento: FormEvent) {
     evento.preventDefault();
-    if (!planoAtivo || !novaRefeicao.receitaId) return;
+    if (!planoAtivo || !receitaEscolhida) return;
     setErro(null);
+    const receitaId = receitaEscolhida.id;
+
     planoService
       .adicionarRefeicao(planoAtivo.id, {
-        receitaId: Number(novaRefeicao.receitaId),
+        receitaId,
         data: novaRefeicao.data,
         tipoRefeicao: novaRefeicao.tipoRefeicao,
       })
+      .then(() => receitaService.registrarRecente(receitaId))
       .then(() => {
-        setNovaRefeicao((atual) => ({ ...atual, receitaId: "" }));
+        setReceitaEscolhida(null);
         abrirPlano(planoAtivo.id);
+        carregarRecentes();
       })
       .catch((e: Error) => setErro(e.message));
   }
@@ -186,11 +227,11 @@ function Planos() {
         <header className="topbar">
           <div>
             <h2>Meus Planos</h2>
-            <p>Organize suas refeições por semana!</p>
+            <p>Organize suas refeições por semana (a semana começa no domingo).</p>
           </div>
 
           <div className="user-profile">
-            <span>Olá, usuário!</span>
+            <span>Olá, {usuario?.nome ?? "usuário"}!</span>
           </div>
         </header>
 
@@ -317,60 +358,103 @@ function Planos() {
             ))}
 
             <h3 className="planos-subtitulo">Adicionar refeição</h3>
-            <form className="planos-form" onSubmit={adicionarRefeicao}>
+
+            <form className="planos-form" onSubmit={buscarReceitas}>
               <div className="planos-campo">
-                <label htmlFor="refeicao-dia">Dia</label>
-                <select
-                  id="refeicao-dia"
-                  value={novaRefeicao.data}
-                  onChange={(e) => setNovaRefeicao({ ...novaRefeicao, data: e.target.value })}
-                >
-                  {dias.map((dia) => (
-                    <option key={formatarIso(dia)} value={formatarIso(dia)}>
-                      {formatarIso(dia)}
-                    </option>
-                  ))}
-                </select>
+                <label htmlFor="busca-receita">Pesquisar receita</label>
+                <input
+                  id="busca-receita"
+                  placeholder="Ex.: pizza"
+                  value={textoBusca}
+                  onChange={(e) => setTextoBusca(e.target.value)}
+                />
               </div>
-              <div className="planos-campo">
-                <label htmlFor="refeicao-tipo">Refeição</label>
-                <select
-                  id="refeicao-tipo"
-                  value={novaRefeicao.tipoRefeicao}
-                  onChange={(e) =>
-                    setNovaRefeicao({
-                      ...novaRefeicao,
-                      tipoRefeicao: e.target.value as TipoRefeicao,
-                    })
-                  }
-                >
-                  {TIPOS.map((tipo) => (
-                    <option key={tipo} value={tipo}>
-                      {ROTULO_TIPO[tipo]}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="planos-campo">
-                <label htmlFor="refeicao-receita">Receita</label>
-                <select
-                  id="refeicao-receita"
-                  value={novaRefeicao.receitaId}
-                  onChange={(e) => setNovaRefeicao({ ...novaRefeicao, receitaId: e.target.value })}
-                  required
-                >
-                  <option value="">Escolha uma receita</option>
-                  {receitas.map((r) => (
-                    <option key={r.id} value={r.id}>
-                      {r.nome}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <button type="submit" className="planos-botao">
-                Adicionar
+              <button type="submit" className="planos-botao" disabled={buscando}>
+                {buscando ? "Buscando..." : "Pesquisar"}
               </button>
             </form>
+
+            {resultados.length > 0 && (
+              <ul className="busca-lista">
+                {resultados.map((r) => (
+                  <li key={r.id}>
+                    {r.image && <img src={r.image} alt="" />}
+                    <span>{r.title}</span>
+                    <button
+                      type="button"
+                      className="planos-botao"
+                      onClick={() => escolherResultado(r)}
+                    >
+                      Escolher
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+
+            <div className="escolhas-recentes">
+              <p className="escolhas-titulo">Escolhas recentes</p>
+              {recentes.length === 0 && (
+                <p className="planos-vazio">Nenhuma receita escolhida ainda.</p>
+              )}
+              <ul className="escolhas-lista">
+                {recentes.map((r) => (
+                  <li key={r.id}>
+                    <button
+                      type="button"
+                      className="escolha-item"
+                      onClick={() => setReceitaEscolhida(r)}
+                    >
+                      {r.nome}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            {receitaEscolhida && (
+              <form className="planos-form" onSubmit={adicionarRefeicao}>
+                <p className="receita-escolhida">
+                  Receita escolhida: <strong>{receitaEscolhida.nome}</strong>
+                </p>
+                <div className="planos-campo">
+                  <label htmlFor="refeicao-dia">Dia</label>
+                  <select
+                    id="refeicao-dia"
+                    value={novaRefeicao.data}
+                    onChange={(e) => setNovaRefeicao({ ...novaRefeicao, data: e.target.value })}
+                  >
+                    {dias.map((dia) => (
+                      <option key={formatarIso(dia)} value={formatarIso(dia)}>
+                        {formatarIso(dia)}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="planos-campo">
+                  <label htmlFor="refeicao-tipo">Refeição</label>
+                  <select
+                    id="refeicao-tipo"
+                    value={novaRefeicao.tipoRefeicao}
+                    onChange={(e) =>
+                      setNovaRefeicao({
+                        ...novaRefeicao,
+                        tipoRefeicao: e.target.value as TipoRefeicao,
+                      })
+                    }
+                  >
+                    {TIPOS.map((tipo) => (
+                      <option key={tipo} value={tipo}>
+                        {ROTULO_TIPO[tipo]}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <button type="submit" className="planos-botao">
+                  Adicionar ao plano
+                </button>
+              </form>
+            )}
           </section>
         )}
 

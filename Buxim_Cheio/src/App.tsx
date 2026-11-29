@@ -8,6 +8,7 @@ import Categorias from "./pages/Categorias";
 import Perfil from "./pages/Perfil";
 import Configuracoes from "./pages/Configuracoes";
 import Planos from "./pages/Planos";
+import Receitas from "./pages/Receitas";
 
 function App() {
   return (
@@ -20,6 +21,7 @@ function App() {
         <Route path="/perfil" element={<Perfil />} />
         <Route path="/configuracoes" element={<Configuracoes />} />
         <Route path="/planos" element={<Planos />} />
+        <Route path="/receitas" element={<Receitas />} />
       </Routes>
     </BrowserRouter>
   );

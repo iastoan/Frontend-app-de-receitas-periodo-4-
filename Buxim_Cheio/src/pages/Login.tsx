@@ -1,75 +1,32 @@
 
 import { useState } from "react";
+import type { FormEvent } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import "./Login.css";
+import { authService } from "../services/authService";
+import { salvarUsuario } from "../services/sessaoService";
 
 function Login() {
   const [email, setEmail] = useState("");
   const [senha, setSenha] = useState("");
-  const [erro, setErro] = useState("");
+  const [erro, setErro] = useState<string | null>(null);
   const [carregando, setCarregando] = useState(false);
 
   const navigate = useNavigate();
 
-  async function handleLogin(event: React.FormEvent<HTMLFormElement>) {
+  async function handleLogin(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setErro("");
+    setErro(null);
 
+    if (email.trim() === "" || senha.trim() === "") return;
+
+    setCarregando(true);
     try {
-      setCarregando(true);
-
-      const resposta = await fetch(
-        "http://localhost:8080/api/auth/login",
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            email: email.trim(),
-            senha,
-          }),
-        }
-      );
-
-      const textoResposta = await resposta.text();
-
-      let dados: any = {};
-
-      if (textoResposta) {
-        try {
-          dados = JSON.parse(textoResposta);
-        } catch {
-          dados = {};
-        }
-      }
-
-      if (!resposta.ok) {
-        throw new Error(
-          dados.detail ||
-          dados.message ||
-          dados.error ||
-          textoResposta ||
-          "E-mail ou senha incorretos."
-        );
-      }
-
-      // Guarda o token e os dados do usuário no navegador.
-      localStorage.setItem("token", dados.token);
-      localStorage.setItem("usuario", JSON.stringify({
-        id: dados.id,
-        nome: dados.nome,
-        email: dados.email,
-      }));
-
+      const usuario = await authService.login(email.trim(), senha);
+      salvarUsuario(usuario);
       navigate("/home");
-
-    } catch (error) {
-      if (error instanceof Error) {
-        setErro(error.message);
-      } else {
-        setErro("Erro ao conectar com o servidor.");
-      }
+    } catch (e) {
+      setErro(e instanceof Error ? e.message : "Não foi possível entrar.");
     } finally {
       setCarregando(false);
     }
@@ -109,16 +66,12 @@ function Login() {
           </div>
 
           {erro && (
-            <p role="alert" style={{ color: "red" }}>
+            <p role="alert" style={{ color: "#9b2c20", fontSize: "14px", margin: "12px 0 16px" }}>
               {erro}
             </p>
           )}
 
-          <button
-            type="submit"
-            className="login-button"
-            disabled={carregando}
-          >
+          <button type="submit" className="login-button" disabled={carregando}>
             {carregando ? "Entrando..." : "Entrar"}
           </button>
         </form>

@@ -1,76 +1,32 @@
 
 import { useState } from "react";
+import type { FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import "./Cadastro.css";
+import { authService } from "../services/authService";
 
 function Cadastro() {
   const [nome, setNome] = useState("");
   const [email, setEmail] = useState("");
   const [senha, setSenha] = useState("");
-  const [confirmarSenha, setConfirmarSenha] = useState("");
-  const [erro, setErro] = useState("");
+  const [erro, setErro] = useState<string | null>(null);
   const [carregando, setCarregando] = useState(false);
 
   const navigate = useNavigate();
 
-  async function handleCadastro(event: React.FormEvent<HTMLFormElement>) {
+  async function handleCadastro(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setErro("");
+    setErro(null);
 
-    if (senha !== confirmarSenha) {
-      setErro("As senhas não coincidem.");
-      return;
-    }
+    if (nome.trim() === "" || email.trim() === "" || senha.trim() === "") return;
 
+    setCarregando(true);
     try {
-      setCarregando(true);
-
-      const resposta = await fetch(
-        "http://localhost:8080/api/auth/cadastro",
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            nome: nome.trim(),
-            email: email.trim(),
-            senha,
-            confirmarSenha,
-          }),
-        }
-      );
-
-      const textoResposta = await resposta.text();
-
-      let dados: any = {};
-
-      if (textoResposta) {
-        try {
-          dados = JSON.parse(textoResposta);
-        } catch {
-          dados = {};
-        }
-      }
-
-      if (!resposta.ok) {
-        throw new Error(
-          dados.detail ||
-          dados.message ||
-          dados.error ||
-          textoResposta ||
-          `Erro ao realizar cadastro. Código: ${resposta.status}`
-        );
-      }
-
-      alert("Conta criada com sucesso!");
+      await authService.cadastrar(nome.trim(), email.trim(), senha);
+      alert("Cadastro realizado com sucesso! Agora faça seu login.");
       navigate("/");
-    } catch (error) {
-      if (error instanceof Error) {
-        setErro(error.message);
-      } else {
-        setErro("Erro ao conectar com o servidor.");
-      }
+    } catch (e) {
+      setErro(e instanceof Error ? e.message : "Não foi possível criar a conta.");
     } finally {
       setCarregando(false);
     }
@@ -114,37 +70,21 @@ function Cadastro() {
             <input
               type="password"
               id="cadastro-senha"
-              placeholder="Crie uma senha"
+              placeholder="Crie uma senha (mínimo 6 caracteres)"
               value={senha}
               onChange={(event) => setSenha(event.target.value)}
               required
             />
           </div>
 
-          <div className="form-group">
-            <label htmlFor="confirmar-senha">Confirmar senha</label>
-            <input
-              type="password"
-              id="confirmar-senha"
-              placeholder="Digite sua senha novamente"
-              value={confirmarSenha}
-              onChange={(event) => setConfirmarSenha(event.target.value)}
-              required
-            />
-          </div>
-
           {erro && (
-            <p role="alert" style={{ color: "red" }}>
+            <p role="alert" style={{ color: "#9b2c20", fontSize: "14px", margin: "12px 0 16px" }}>
               {erro}
             </p>
           )}
 
-          <button
-            type="submit"
-            className="cadastro-button"
-            disabled={carregando}
-          >
-            {carregando ? "Cadastrando..." : "Criar conta"}
+          <button type="submit" className="cadastro-button" disabled={carregando}>
+            {carregando ? "Criando conta..." : "Criar conta"}
           </button>
         </form>
 
