@@ -1,7 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import type { ChangeEvent, FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
-import { receitaService, type DetalheApi, type ResultadoBusca } from "../services/receitaService";
 import "./Home.css";
 import "./Receitas.css";
 
@@ -197,35 +196,6 @@ const RECEITAS: Receita[] = [
   },
 ];
 
-// Converte o detalhe da API para o mesmo formato das receitas locais,
-// assim a tela de detalhe é a mesma para as duas.
-function textoSemHtml(html?: string | null): string {
-  return (html ?? "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
-}
-
-function converterDetalheApi(d: DetalheApi): Receita {
-  const passosApi = d.analyzedInstructions?.[0]?.steps?.map((passo) => passo.step) ?? [];
-  const passos = passosApi.length > 0
-    ? passosApi
-    : textoSemHtml(d.instructions).split(/(?<=\.)\s+/).filter(Boolean);
-
-  return {
-    id: d.id,
-    nome: d.title,
-    categoria: d.dishTypes?.[0] ?? "Receita da API",
-    descricao: textoSemHtml(d.summary) || "Receita da base do Spoonacular.",
-    tempo: d.readyInMinutes ? `${d.readyInMinutes} min` : "Não informado",
-    porcoes: d.servings ?? 1,
-    dificuldade: "Não informada",
-    imagem: d.image ?? "",
-    ingredientes: (d.extendedIngredients ?? []).map((item) => ({
-      quantidade: `${item.amount ?? ""} ${item.unit ?? ""}`.trim() || "A gosto",
-      nome: item.name ?? item.original ?? "",
-    })),
-    preparo: passos.length > 0 ? passos : ["Modo de preparo não disponível para esta receita."],
-  };
-}
-
 const CHAVE_RECEITAS_SALVAS = "receitasja-receitas-personalizadas-v1";
 
 const MENU = [
@@ -266,53 +236,6 @@ function Receitas() {
   const [preparoNovo, setPreparoNovo] = useState("");
   const [erroFormulario, setErroFormulario] = useState("");
   const [erroImagem, setErroImagem] = useState("");
-  const [apiReceitas, setApiReceitas] = useState<ResultadoBusca[]>([]);
-  const [carregandoApi, setCarregandoApi] = useState(false);
-  const [erroApi, setErroApi] = useState("");
-  const [paginaApi, setPaginaApi] = useState(1);
-  const [carregandoDetalhe, setCarregandoDetalhe] = useState(false);
-
-  const TAMANHO_PAGINA_API = 6;
-  const totalPaginasApi = Math.max(1, Math.ceil(apiReceitas.length / TAMANHO_PAGINA_API));
-  const paginaAtualApi = Math.min(paginaApi, totalPaginasApi);
-  const apiPaginaItens = apiReceitas.slice(
-    (paginaAtualApi - 1) * TAMANHO_PAGINA_API,
-    paginaAtualApi * TAMANHO_PAGINA_API,
-  );
-  const inicioJanela = Math.max(1, Math.min(paginaAtualApi - 2, totalPaginasApi - 4));
-  const fimJanela = Math.min(totalPaginasApi, inicioJanela + 4);
-  const numerosPaginas = Array.from({ length: fimJanela - inicioJanela + 1 }, (_, i) => inicioJanela + i);
-
-  async function abrirReceitaApi(id: number) {
-    setCarregandoDetalhe(true);
-    setErroApi("");
-    try {
-      const detalhe = await receitaService.detalhes(id);
-      setReceitaSelecionada(converterDetalheApi(detalhe));
-    } catch (erro) {
-      setErroApi(erro instanceof Error ? erro.message : "Não foi possível abrir essa receita.");
-    } finally {
-      setCarregandoDetalhe(false);
-    }
-  }
-
-  async function carregarApi() {
-    setCarregandoApi(true);
-    setErroApi("");
-    try {
-      const itens = await receitaService.explorar(undefined, 60);
-      setApiReceitas(itens);
-      setPaginaApi(1);
-    } catch (erro) {
-      setErroApi(erro instanceof Error ? erro.message : "Não foi possível carregar as receitas da API.");
-    } finally {
-      setCarregandoApi(false);
-    }
-  }
-
-  useEffect(() => {
-    void carregarApi();
-  }, []);
 
 
   const categorias = ["Todas", ...Array.from(new Set(receitas.map((r) => r.categoria)))];
@@ -819,68 +742,6 @@ function Receitas() {
                 </button>
               </div>
             )}
-
-            <section className="api-secao" aria-labelledby="api-titulo">
-              <div className="receitas-lista-cabecalho">
-                <div>
-                  <h2 id="api-titulo">Descubra mais receitas</h2>
-                  <p>Receitas aleatórias do Spoonacular · {apiReceitas.length} carregadas</p>
-                </div>
-                <button type="button" className="api-embaralhar" onClick={() => { void carregarApi(); }} disabled={carregandoApi}>
-                  ↻ Embaralhar
-                </button>
-              </div>
-
-              {erroApi && <p className="receita-form-erro" role="alert">{erroApi}</p>}
-              {carregandoApi && <p className="api-carregando">Buscando receitas...</p>}
-
-              {!carregandoApi && apiPaginaItens.length > 0 && (
-                <section className="receitas-grade" aria-label="Receitas da API">
-                  {apiPaginaItens.map((item) => (
-                    <button
-                      type="button"
-                      className="receita-card"
-                      key={item.id}
-                      onClick={() => { void abrirReceitaApi(item.id); }}
-                      disabled={carregandoDetalhe}
-                      aria-label={`Ver receita: ${item.title}`}
-                    >
-                      <div className="receita-card-imagem-wrap">
-                        {item.image ? (
-                          <img src={item.image} alt={item.title} className="receita-card-imagem" loading="lazy" />
-                        ) : null}
-                      </div>
-                      <div className="receita-card-conteudo">
-                        <h3>{item.title}</h3>
-                        <div className="receita-card-rodape">
-                          <span>Ver receita <strong aria-hidden="true">→</strong></span>
-                        </div>
-                      </div>
-                    </button>
-                  ))}
-                </section>
-              )}
-
-              {totalPaginasApi > 1 && (
-                <nav className="api-paginacao" aria-label="Paginação das receitas da API">
-                  <button type="button" onClick={() => setPaginaApi(1)} disabled={paginaAtualApi === 1} aria-label="Primeira página">«</button>
-                  <button type="button" onClick={() => setPaginaApi(paginaAtualApi - 1)} disabled={paginaAtualApi === 1} aria-label="Página anterior">‹</button>
-                  {numerosPaginas.map((n) => (
-                    <button
-                      key={n}
-                      type="button"
-                      className={n === paginaAtualApi ? "ativa" : ""}
-                      aria-current={n === paginaAtualApi ? "page" : undefined}
-                      onClick={() => setPaginaApi(n)}
-                    >
-                      {n}
-                    </button>
-                  ))}
-                  <button type="button" onClick={() => setPaginaApi(paginaAtualApi + 1)} disabled={paginaAtualApi === totalPaginasApi} aria-label="Próxima página">›</button>
-                  <button type="button" onClick={() => setPaginaApi(totalPaginasApi)} disabled={paginaAtualApi === totalPaginasApi} aria-label="Última página">»</button>
-                </nav>
-              )}
-            </section>
           </>
         )}
       </main>
