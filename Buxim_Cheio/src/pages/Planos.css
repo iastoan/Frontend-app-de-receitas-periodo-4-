@@ -509,3 +509,105 @@
     padding: 20px;
   }
 }
+
+
+/* PESQUISA DE TODAS AS RECEITAS DO BANCO */
+
+.planos-form-pesquisa {
+  margin-bottom: 8px;
+}
+
+.planos-form-pesquisa .planos-campo {
+  min-width: 240px;
+}
+
+.planos-ajuda-pesquisa {
+  color: #78847b;
+  font-size: 13px;
+  margin-top: 8px;
+}
+
+.busca-resultados {
+  margin-top: 20px;
+}
+
+.busca-resultados-titulo {
+  color: #245438;
+  font-weight: 600;
+  font-size: 14px;
+  margin-bottom: 10px;
+}
+
+.busca-lista li {
+  min-height: 76px;
+}
+
+.busca-receita-info {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.busca-receita-info strong {
+  color: #26352b;
+  font-size: 14px;
+}
+
+.busca-receita-info small {
+  color: #78847b;
+  font-size: 12px;
+}
+
+.busca-imagem-vazia {
+  width: 56px;
+  height: 56px;
+  flex-shrink: 0;
+  border-radius: 8px;
+  background: #dcecdf;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 24px;
+}
+
+.planos-form-adicionar {
+  padding: 20px;
+  margin-top: 20px;
+  border: 1px solid #d6e2da;
+  border-radius: 10px;
+  background: #f7faf7;
+}
+
+.planos-form-adicionar .receita-escolhida {
+  width: 100%;
+  color: #245438;
+}
+
+.planos-form-adicionar .planos-botao-secundario {
+  align-self: flex-end;
+}
+
+[data-theme="escuro"] .planos-ajuda-pesquisa,
+[data-theme="escuro"] .busca-receita-info small {
+  color: #9aaa9f;
+}
+
+[data-theme="escuro"] .busca-resultados-titulo,
+[data-theme="escuro"] .busca-receita-info strong {
+  color: #8fd1a6;
+}
+
+[data-theme="escuro"] .busca-imagem-vazia {
+  background: #26382d;
+}
+
+[data-theme="escuro"] .planos-form-adicionar {
+  background: #151f19;
+  border-color: #3a4a40;
+}
+
+[data-theme="escuro"] .planos-form-adicionar .receita-escolhida {
+  color: #b9e3c5;
+}

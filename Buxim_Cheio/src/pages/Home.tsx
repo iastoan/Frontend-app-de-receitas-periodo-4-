@@ -9,7 +9,7 @@ function Home() {
     <div className="home-container">
 
       <aside className="sidebar">
-        <h2 className="logo">ReceitasJA</h2>
+        <h2 className="logo">NutriPlan</h2>
 
         <nav>
           <button
@@ -79,7 +79,7 @@ function Home() {
         </header>
 
         <section className="welcome-section">
-          <h1>Bem-vindo ao ReceitasJA!</h1>
+          <h1>Bem-vindo ao NutriPlan!</h1>
 
           <p>
             Descubra receitas, organize ingredientes e planeje

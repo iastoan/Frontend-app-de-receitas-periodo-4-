@@ -36,7 +36,7 @@ function Login() {
     <main className="login-container">
       <section className="login-card">
         <div className="login-header">
-          <h1>Site de Receita</h1>
+          <h1>NUTRIPLAN</h1>
           <p>Entre na sua conta para continuar</p>
         </div>
 

@@ -1,8 +1,10 @@
+
 import { useState } from "react";
+import type { FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import "./Home.css";
 import "./Configuracoes.css";
-import { lerUsuario } from "../services/sessaoService";
+import { lerUsuario, obterToken } from "../services/sessaoService";
 
 const MENU = [
   { label: "Início", path: "/home" },
@@ -16,7 +18,7 @@ const MENU = [
 type Tema = "claro" | "escuro";
 
 const CHAVE_TEMA = "receitasja-tema";
-const CHAVE_NOTIFICACOES = "receitasja-notificacoes";
+const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:8080";
 
 function lerStorage(chave: string): string | null {
   try {
@@ -30,6 +32,7 @@ function salvarStorage(chave: string, valor: string) {
   try {
     localStorage.setItem(chave, valor);
   } catch {
+    // Não faz nada se o navegador bloquear o armazenamento.
   }
 }
 
@@ -40,9 +43,6 @@ function aplicarTema(tema: Tema) {
 function temaSalvo(): Tema {
   return lerStorage(CHAVE_TEMA) === "escuro" ? "escuro" : "claro";
 }
-
-
-aplicarTema(temaSalvo());
 
 interface SwitchProps {
   id: string;
@@ -78,30 +78,27 @@ function Configuracoes() {
   const navigate = useNavigate();
 
   const [tema, setTema] = useState<Tema>(temaSalvo);
-  const [notificacoes, setNotificacoes] = useState(
-    () => lerStorage(CHAVE_NOTIFICACOES) !== "desligado"
-  );
 
   const [senhaAtual, setSenhaAtual] = useState("");
   const [novaSenha, setNovaSenha] = useState("");
   const [confirmaSenha, setConfirmaSenha] = useState("");
+
   const [erroSenha, setErroSenha] = useState("");
   const [msgSenha, setMsgSenha] = useState("");
+  const [carregando, setCarregando] = useState(false);
 
   function handleModoEscuro(ativo: boolean) {
     const novo: Tema = ativo ? "escuro" : "claro";
+
     setTema(novo);
     aplicarTema(novo);
     salvarStorage(CHAVE_TEMA, novo);
   }
 
-  function handleNotificacoes(ativo: boolean) {
-    setNotificacoes(ativo);
-    salvarStorage(CHAVE_NOTIFICACOES, ativo ? "ligado" : "desligado");
-  }
-
-  function handleSenha(event: React.FormEvent<HTMLFormElement>) {
+  async function handleSenha(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+
+    setErroSenha("");
     setMsgSenha("");
 
     if (novaSenha.length < 6) {
@@ -110,15 +107,64 @@ function Configuracoes() {
     }
 
     if (novaSenha !== confirmaSenha) {
-      setErroSenha("A confirmação não é igual à nova senha.");
+      setErroSenha("A confirmação não corresponde à nova senha.");
       return;
     }
 
-    setErroSenha("");
-    setMsgSenha("Senha alterada com sucesso!");
-    setSenhaAtual("");
-    setNovaSenha("");
-    setConfirmaSenha("");
+    const token = obterToken();
+
+    if (!token) {
+      setErroSenha("Sua sessão expirou. Faça login novamente.");
+      return;
+    }
+
+    setCarregando(true);
+
+    try {
+      const resposta = await fetch(
+        `${API_URL}/api/conta/alterar-senha`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({
+            senhaAtual,
+            novaSenha,
+            confirmarSenha: confirmaSenha,
+          }),
+        }
+      );
+
+      if (!resposta.ok) {
+        let mensagem = "Não foi possível alterar a senha.";
+
+        try {
+          const dados = await resposta.json();
+          mensagem = dados.detail || dados.message || dados.mensagem || mensagem;
+        } catch {
+          // Mantém a mensagem padrão.
+        }
+
+        throw new Error(mensagem);
+      }
+
+      setMsgSenha("Senha alterada com sucesso!");
+
+      setSenhaAtual("");
+      setNovaSenha("");
+      setConfirmaSenha("");
+
+    } catch (erro) {
+      setErroSenha(
+        erro instanceof Error
+          ? erro.message
+          : "Erro ao tentar alterar a senha."
+      );
+    } finally {
+      setCarregando(false);
+    }
   }
 
   return (
@@ -172,18 +218,6 @@ function Configuracoes() {
           />
         </section>
 
-        <section className="config-card" aria-labelledby="config-notificacoes">
-          <h3 id="config-notificacoes">Notificações</h3>
-
-          <Switch
-            id="config-notificacoes-switch"
-            label="Lembretes de refeições"
-            descricao="Receba avisos sobre as refeições do seu plano semanal."
-            ativo={notificacoes}
-            onChange={handleNotificacoes}
-          />
-        </section>
-
         <section className="config-card" aria-labelledby="config-seguranca">
           <h3 id="config-seguranca">Segurança</h3>
 
@@ -202,6 +236,7 @@ function Configuracoes() {
           <form onSubmit={handleSenha}>
             <div className="config-campo">
               <label htmlFor="config-senha-atual">Senha atual</label>
+
               <input
                 type="password"
                 id="config-senha-atual"
@@ -214,6 +249,7 @@ function Configuracoes() {
 
             <div className="config-campo">
               <label htmlFor="config-nova-senha">Nova senha</label>
+
               <input
                 type="password"
                 id="config-nova-senha"
@@ -221,11 +257,15 @@ function Configuracoes() {
                 value={novaSenha}
                 onChange={(e) => setNovaSenha(e.target.value)}
                 required
+                minLength={6}
               />
             </div>
 
             <div className="config-campo">
-              <label htmlFor="config-confirma-senha">Confirmar nova senha</label>
+              <label htmlFor="config-confirma-senha">
+                Confirmar nova senha
+              </label>
+
               <input
                 type="password"
                 id="config-confirma-senha"
@@ -236,8 +276,12 @@ function Configuracoes() {
               />
             </div>
 
-            <button type="submit" className="config-button">
-              Alterar senha
+            <button
+              type="submit"
+              className="config-button"
+              disabled={carregando}
+            >
+              {carregando ? "Alterando..." : "Alterar senha"}
             </button>
           </form>
         </section>

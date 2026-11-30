@@ -3,6 +3,11 @@ import { useEffect, useMemo, useState } from "react";
 import type { ChangeEvent, FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { obterToken } from "../services/sessaoService";
+import {
+  planoService,
+  type Plano,
+  type TipoRefeicao,
+} from "../services/planoService";
 import "./Home.css";
 import "./Receitas.css";
 
@@ -50,180 +55,6 @@ interface CategoriaApi {
   descricao: string;
 }
 
-const RECEITAS: Receita[] = [
-  {
-    id: 1,
-    nome: "Lasanha à bolonhesa",
-    categoria: "Massas",
-    descricao: "Uma lasanha clássica, com molho bolonhesa e bastante queijo.",
-    tempo: "60 min",
-    porcoes: 6,
-    dificuldade: "Média",
-    imagem:
-      "https://images.unsplash.com/photo-1574894709920-11b28e7367e3?auto=format&fit=crop&w=1200&q=85",
-    ingredientes: [
-      { quantidade: "500 g", nome: "carne moída" },
-      { quantidade: "500 g", nome: "massa para lasanha" },
-      { quantidade: "2 sachês (680 g)", nome: "molho de tomate" },
-      { quantidade: "1 unidade média", nome: "cebola picada" },
-      { quantidade: "2 dentes", nome: "alho picado" },
-      { quantidade: "300 g", nome: "muçarela fatiada" },
-      { quantidade: "200 g", nome: "presunto fatiado" },
-      { quantidade: "2 colheres (sopa)", nome: "óleo ou azeite" },
-      { quantidade: "A gosto", nome: "sal, pimenta e cheiro-verde" },
-    ],
-    preparo: [
-      "Aqueça o óleo em uma panela e refogue a cebola e o alho até ficarem levemente dourados.",
-      "Acrescente a carne moída, tempere com sal e pimenta e cozinhe até perder a cor rosada.",
-      "Junte o molho de tomate e um pouco de água. Deixe cozinhar por cerca de 10 minutos.",
-      "Em um refratário, espalhe um pouco do molho e faça camadas de massa, molho, presunto e muçarela.",
-      "Repita as camadas e finalize com molho e muçarela por cima.",
-      "Leve ao forno preaquecido a 180 °C por aproximadamente 30 minutos, ou até a massa ficar macia e o queijo gratinar.",
-    ],
-  },
-  {
-    id: 2,
-    nome: "Panqueca de frango",
-    categoria: "Almoço",
-    descricao: "Massa leve recheada com frango desfiado e molho de tomate.",
-    tempo: "40 min",
-    porcoes: 4,
-    dificuldade: "Fácil",
-    imagem:
-      "https://images.unsplash.com/photo-1528207776546-365bb710ee93?auto=format&fit=crop&w=1200&q=85",
-    ingredientes: [
-      { quantidade: "1 xícara", nome: "leite" },
-      { quantidade: "1 xícara", nome: "farinha de trigo" },
-      { quantidade: "1 unidade", nome: "ovo" },
-      { quantidade: "1 colher (sopa)", nome: "óleo" },
-      { quantidade: "300 g", nome: "peito de frango cozido e desfiado" },
-      { quantidade: "1/2 unidade", nome: "cebola picada" },
-      { quantidade: "1 xícara", nome: "molho de tomate" },
-      { quantidade: "A gosto", nome: "sal e cheiro-verde" },
-    ],
-    preparo: [
-      "Bata o leite, a farinha, o ovo, o óleo e uma pitada de sal até formar uma massa lisa.",
-      "Unte uma frigideira e coloque uma pequena porção da massa, espalhando pelo fundo.",
-      "Doure dos dois lados e repita até terminar a massa. Reserve os discos.",
-      "Refogue a cebola, acrescente o frango desfiado, tempere e misture um pouco do molho.",
-      "Coloque o recheio no centro de cada disco, enrole e acomode em um refratário.",
-      "Cubra com o restante do molho e aqueça por alguns minutos antes de servir.",
-    ],
-  },
-  {
-    id: 3,
-    nome: "Salada tropical",
-    categoria: "Saladas",
-    descricao: "Uma combinação refrescante de folhas, frutas e molho cremoso.",
-    tempo: "15 min",
-    porcoes: 3,
-    dificuldade: "Fácil",
-    imagem:
-      "https://images.unsplash.com/photo-1512621776951-a57141f2eefd?auto=format&fit=crop&w=1200&q=85",
-    ingredientes: [
-      { quantidade: "1 pé pequeno", nome: "alface" },
-      { quantidade: "1 unidade", nome: "manga madura em cubos" },
-      { quantidade: "1/2 unidade", nome: "pepino fatiado" },
-      { quantidade: "10 unidades", nome: "tomates-cereja" },
-      { quantidade: "1/2 xícara", nome: "milho-verde" },
-      { quantidade: "3 colheres (sopa)", nome: "iogurte natural" },
-      { quantidade: "1 colher (sopa)", nome: "suco de limão" },
-      { quantidade: "A gosto", nome: "sal e azeite" },
-    ],
-    preparo: [
-      "Lave e seque bem as folhas de alface. Rasgue-as em pedaços menores.",
-      "Corte a manga e o pepino em cubos ou fatias e divida os tomates-cereja ao meio.",
-      "Em uma travessa, misture a alface, a manga, o pepino, os tomates e o milho.",
-      "Em um recipiente pequeno, misture o iogurte, o suco de limão, o sal e um fio de azeite.",
-      "Regue a salada com o molho somente na hora de servir.",
-    ],
-  },
-  {
-    id: 4,
-    nome: "Bolo de chocolate",
-    categoria: "Sobremesas",
-    descricao: "Bolo fofinho de chocolate com cobertura cremosa.",
-    tempo: "50 min",
-    porcoes: 8,
-    dificuldade: "Fácil",
-    imagem:
-      "https://images.unsplash.com/photo-1578985545062-69928b1d9587?auto=format&fit=crop&w=1200&q=85",
-    ingredientes: [
-      { quantidade: "2 xícaras", nome: "farinha de trigo" },
-      { quantidade: "1 xícara", nome: "açúcar" },
-      { quantidade: "1 xícara", nome: "chocolate em pó" },
-      { quantidade: "3 unidades", nome: "ovos" },
-      { quantidade: "1 xícara", nome: "leite" },
-      { quantidade: "1/2 xícara", nome: "óleo" },
-      { quantidade: "1 colher (sopa)", nome: "fermento químico" },
-      { quantidade: "1 lata (395 g)", nome: "leite condensado para a cobertura" },
-      { quantidade: "3 colheres (sopa)", nome: "chocolate em pó para a cobertura" },
-    ],
-    preparo: [
-      "Preaqueça o forno a 180 °C e unte uma forma com manteiga e farinha.",
-      "Em uma tigela, misture a farinha, o açúcar e o chocolate em pó.",
-      "Adicione os ovos, o leite e o óleo. Misture até obter uma massa homogênea.",
-      "Acrescente o fermento por último e mexa delicadamente.",
-      "Despeje na forma e asse por cerca de 35 a 40 minutos. Faça o teste do palito.",
-      "Para a cobertura, leve o leite condensado e o chocolate ao fogo baixo, mexendo até engrossar. Espalhe sobre o bolo depois de assado.",
-    ],
-  },
-  {
-    id: 5,
-    nome: "Macarrão ao alho e óleo",
-    categoria: "Massas",
-    descricao: "Uma receita prática e saborosa para o dia a dia.",
-    tempo: "20 min",
-    porcoes: 2,
-    dificuldade: "Fácil",
-    imagem:
-      "https://images.unsplash.com/photo-1473093295043-cdd812d0e601?auto=format&fit=crop&w=1200&q=85",
-    ingredientes: [
-      { quantidade: "250 g", nome: "macarrão de sua preferência" },
-      { quantidade: "4 dentes", nome: "alho fatiado" },
-      { quantidade: "4 colheres (sopa)", nome: "azeite" },
-      { quantidade: "1/2 colher (chá)", nome: "sal" },
-      { quantidade: "A gosto", nome: "pimenta-do-reino e cheiro-verde" },
-      { quantidade: "Opcional: 2 colheres (sopa)", nome: "queijo parmesão ralado" },
-    ],
-    preparo: [
-      "Cozinhe o macarrão em água fervente com sal, seguindo o tempo indicado na embalagem.",
-      "Antes de escorrer, reserve meia xícara da água do cozimento.",
-      "Em uma frigideira, aqueça o azeite em fogo baixo e doure o alho sem deixar queimar.",
-      "Adicione o macarrão escorrido e misture. Acrescente um pouco da água reservada para envolver a massa.",
-      "Finalize com pimenta, cheiro-verde e parmesão, se desejar. Sirva em seguida.",
-    ],
-  },
-  {
-    id: 6,
-    nome: "Escondidinho de carne",
-    categoria: "Almoço",
-    descricao: "Purê de batata cremoso com recheio bem temperado de carne moída.",
-    tempo: "55 min",
-    porcoes: 5,
-    dificuldade: "Média",
-    imagem:
-      "https://images.unsplash.com/photo-1547592180-85f173990554?auto=format&fit=crop&w=1200&q=85",
-    ingredientes: [
-      { quantidade: "1 kg", nome: "batatas descascadas" },
-      { quantidade: "500 g", nome: "carne moída" },
-      { quantidade: "1/2 xícara", nome: "leite" },
-      { quantidade: "2 colheres (sopa)", nome: "manteiga" },
-      { quantidade: "1 unidade média", nome: "cebola picada" },
-      { quantidade: "2 dentes", nome: "alho picado" },
-      { quantidade: "150 g", nome: "muçarela ralada" },
-      { quantidade: "A gosto", nome: "sal, pimenta e cheiro-verde" },
-    ],
-    preparo: [
-      "Cozinhe as batatas em água com sal até ficarem bem macias. Escorra e amasse.",
-      "Misture as batatas com a manteiga e o leite até formar um purê cremoso. Ajuste o sal.",
-      "Refogue a cebola e o alho, acrescente a carne moída e cozinhe até dourar. Tempere a gosto.",
-      "Em um refratário, espalhe metade do purê, coloque a carne e cubra com o restante do purê.",
-      "Finalize com a muçarela e leve ao forno a 200 °C por cerca de 15 minutos, até gratinar.",
-    ],
-  },
-];
-
 const MENU = [
   { label: "Início", path: "/home" },
   { label: "Receitas", path: "/receitas" },
@@ -239,13 +70,23 @@ function Receitas() {
   const API_URL: string =
     import.meta.env.VITE_API_URL ?? "http://localhost:8080";
 
-  const [receitas, setReceitas] = useState<Receita[]>(RECEITAS);
+  const [receitas, setReceitas] = useState<Receita[]>([]);
   const [carregandoReceitas, setCarregandoReceitas] = useState(true);
   const [erroCarregamento, setErroCarregamento] = useState("");
 
   const [categoriasBanco, setCategoriasBanco] = useState<CategoriaApi[]>([]);
   const [carregandoCategorias, setCarregandoCategorias] = useState(false);
   const [erroCategorias, setErroCategorias] = useState("");
+
+  const [planos, setPlanos] = useState<Plano[]>([]);
+  const [carregandoPlanos, setCarregandoPlanos] = useState(false);
+  const [planoSelecionado, setPlanoSelecionado] = useState("");
+  const [dataRefeicao, setDataRefeicao] = useState("");
+  const [tipoRefeicao, setTipoRefeicao] =
+    useState<TipoRefeicao>("ALMOCO");
+  const [adicionandoAoPlano, setAdicionandoAoPlano] = useState(false);
+  const [mensagemPlano, setMensagemPlano] = useState("");
+  const [erroPlano, setErroPlano] = useState("");
 
   const [busca, setBusca] = useState("");
   const [categoriaAtiva, setCategoriaAtiva] = useState("Todas");
@@ -266,21 +107,21 @@ function Receitas() {
   const [erroFormulario, setErroFormulario] = useState("");
   const [erroImagem, setErroImagem] = useState("");
 
-  // Carrega as receitas pessoais do usuário.
+  // Carrega somente as receitas cadastradas no banco.
   useEffect(() => {
     async function carregarReceitas() {
       const token = obterToken();
 
       if (!token) {
         setErroCarregamento(
-          "Sua sessão não foi encontrada. Faça login novamente.",
+          "Sua sessão não foi encontrada. Faça login novamente."
         );
         setCarregandoReceitas(false);
         return;
       }
 
       try {
-        const resposta = await fetch(`${API_URL}/api/receitas/minhas`, {
+        const resposta = await fetch(`${API_URL}/api/receitas/todas`, {
           method: "GET",
           headers: {
             Authorization: `Bearer ${token}`,
@@ -292,12 +133,12 @@ function Receitas() {
             throw new Error("Sua sessão expirou. Faça login novamente.");
           }
 
-          throw new Error("Não foi possível carregar suas receitas.");
+          throw new Error("Não foi possível carregar as receitas.");
         }
 
         const dados: ReceitaApi[] = await resposta.json();
 
-        const receitasPersonalizadas: Receita[] = dados.map((receita) => ({
+        const receitasDoBanco: Receita[] = dados.map((receita) => ({
           id: receita.id,
           nome: receita.nome,
           categoria: receita.categoria,
@@ -313,14 +154,15 @@ function Receitas() {
           preparo: receita.preparo || [],
         }));
 
-        setReceitas([...RECEITAS, ...receitasPersonalizadas]);
+        setReceitas(receitasDoBanco);
         setErroCarregamento("");
       } catch (erro) {
         console.error("Erro ao carregar receitas:", erro);
+
         setErroCarregamento(
           erro instanceof Error
             ? erro.message
-            : "Erro ao carregar suas receitas.",
+            : "Erro ao carregar receitas."
         );
       } finally {
         setCarregandoReceitas(false);
@@ -330,14 +172,14 @@ function Receitas() {
     void carregarReceitas();
   }, [API_URL]);
 
-  // Carrega as categorias cadastradas no PostgreSQL.
+  // Carrega as categorias cadastradas no banco.
   useEffect(() => {
     async function carregarCategorias() {
       const token = obterToken();
 
       if (!token) {
         setErroCategorias(
-          "Sua sessão não foi encontrada. Faça login novamente.",
+          "Sua sessão não foi encontrada. Faça login novamente."
         );
         return;
       }
@@ -362,7 +204,6 @@ function Receitas() {
         }
 
         const dados: CategoriaApi[] = await resposta.json();
-
         setCategoriasBanco(dados);
       } catch (erro) {
         console.error("Erro ao carregar categorias:", erro);
@@ -370,7 +211,7 @@ function Receitas() {
         setErroCategorias(
           erro instanceof Error
             ? erro.message
-            : "Erro ao carregar as categorias.",
+            : "Erro ao carregar as categorias."
         );
       } finally {
         setCarregandoCategorias(false);
@@ -379,6 +220,31 @@ function Receitas() {
 
     void carregarCategorias();
   }, [API_URL]);
+
+  // Carrega os planos do usuário autenticado.
+  useEffect(() => {
+    async function carregarPlanos() {
+      setCarregandoPlanos(true);
+      setErroPlano("");
+
+      try {
+        const dados = await planoService.listar();
+        setPlanos(dados);
+      } catch (erro) {
+        console.error("Erro ao carregar planos:", erro);
+
+        setErroPlano(
+          erro instanceof Error
+            ? erro.message
+            : "Não foi possível carregar seus planos."
+        );
+      } finally {
+        setCarregandoPlanos(false);
+      }
+    }
+
+    void carregarPlanos();
+  }, []);
 
   const categoriasFiltro = [
     "Todas",
@@ -397,15 +263,23 @@ function Receitas() {
         receita.nome.toLocaleLowerCase("pt-BR").includes(termo) ||
         receita.categoria.toLocaleLowerCase("pt-BR").includes(termo) ||
         receita.ingredientes.some((ingrediente) =>
-          ingrediente.nome.toLocaleLowerCase("pt-BR").includes(termo),
+          ingrediente.nome.toLocaleLowerCase("pt-BR").includes(termo)
         );
 
       return correspondeCategoria && correspondeBusca;
     });
   }, [busca, categoriaAtiva, receitas]);
 
+  const planoEscolhido = planos.find(
+    (plano) => plano.id === Number(planoSelecionado)
+  );
+
   function voltarParaLista() {
     setReceitaSelecionada(null);
+    setMensagemPlano("");
+    setErroPlano("");
+    setPlanoSelecionado("");
+    setDataRefeicao("");
   }
 
   function limparFormulario() {
@@ -422,6 +296,7 @@ function Receitas() {
 
   async function selecionarImagem(evento: ChangeEvent<HTMLInputElement>) {
     const arquivo = evento.target.files?.[0];
+
     if (!arquivo) return;
 
     if (!arquivo.type.startsWith("image/")) {
@@ -441,12 +316,14 @@ function Receitas() {
     try {
       const bitmap = await createImageBitmap(arquivo);
       const limite = 1000;
+
       const escala = Math.min(
         1,
-        limite / Math.max(bitmap.width, bitmap.height),
+        limite / Math.max(bitmap.width, bitmap.height)
       );
 
       const canvas = document.createElement("canvas");
+
       canvas.width = Math.max(1, Math.round(bitmap.width * escala));
       canvas.height = Math.max(1, Math.round(bitmap.height * escala));
 
@@ -459,30 +336,38 @@ function Receitas() {
       contexto.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
       bitmap.close();
 
-      const imagemComprimida = await new Promise<Blob>((resolve, reject) => {
-        canvas.toBlob(
-          (blob) =>
-            blob
-              ? resolve(blob)
-              : reject(new Error("Falha ao comprimir imagem.")),
-          "image/jpeg",
-          0.72,
-        );
-      });
+      const imagemComprimida = await new Promise<Blob>(
+        (resolve, reject) => {
+          canvas.toBlob(
+            (blob) =>
+              blob
+                ? resolve(blob)
+                : reject(new Error("Falha ao comprimir imagem.")),
+            "image/jpeg",
+            0.72
+          );
+        }
+      );
 
-      const imagemBase64 = await new Promise<string>((resolve, reject) => {
-        const leitor = new FileReader();
-        leitor.onload = () => resolve(String(leitor.result));
-        leitor.onerror = () =>
-          reject(new Error("Não foi possível ler a imagem."));
-        leitor.readAsDataURL(imagemComprimida);
-      });
+      const imagemBase64 = await new Promise<string>(
+        (resolve, reject) => {
+          const leitor = new FileReader();
+
+          leitor.onload = () => resolve(String(leitor.result));
+
+          leitor.onerror = () =>
+            reject(new Error("Não foi possível ler a imagem."));
+
+          leitor.readAsDataURL(imagemComprimida);
+        }
+      );
 
       setImagemNova(imagemBase64);
     } catch (erro) {
       console.error(erro);
+
       setErroImagem(
-        "Não foi possível carregar essa imagem. Tente outro arquivo.",
+        "Não foi possível carregar essa imagem. Tente outro arquivo."
       );
     }
 
@@ -492,13 +377,70 @@ function Receitas() {
   function alterarIngrediente(
     index: number,
     campo: keyof Ingrediente,
-    valor: string,
+    valor: string
   ) {
     setIngredientesNovos((atuais) =>
       atuais.map((ingrediente, i) =>
-        i === index ? { ...ingrediente, [campo]: valor } : ingrediente,
-      ),
+        i === index ? { ...ingrediente, [campo]: valor } : ingrediente
+      )
     );
+  }
+
+  async function adicionarReceitaAoPlano() {
+    if (!receitaSelecionada) return;
+
+    if (!planoSelecionado) {
+      setErroPlano("Selecione um plano.");
+      return;
+    }
+
+    if (!dataRefeicao) {
+      setErroPlano("Selecione a data da refeição.");
+      return;
+    }
+
+    if (!planoEscolhido) {
+      setErroPlano("O plano selecionado não foi encontrado.");
+      return;
+    }
+
+    if (
+      dataRefeicao < planoEscolhido.dataInicio ||
+      dataRefeicao > planoEscolhido.dataFim
+    ) {
+      setErroPlano(
+        "A data escolhida precisa estar dentro do período do plano."
+      );
+      return;
+    }
+
+    setAdicionandoAoPlano(true);
+    setErroPlano("");
+    setMensagemPlano("");
+
+    try {
+      await planoService.adicionarRefeicao(Number(planoSelecionado), {
+        receitaId: receitaSelecionada.id,
+        data: dataRefeicao,
+        tipoRefeicao,
+      });
+
+      setMensagemPlano(
+        `"${receitaSelecionada.nome}" foi adicionada ao plano "${planoEscolhido.nome}"!`
+      );
+
+      setDataRefeicao("");
+    } catch (erro) {
+      console.error("Erro ao adicionar receita ao plano:", erro);
+
+      setErroPlano(
+        erro instanceof Error
+          ? erro.message
+          : "Não foi possível adicionar a receita ao plano."
+      );
+    } finally {
+      setAdicionandoAoPlano(false);
+    }
   }
 
   async function salvarReceita(evento: FormEvent<HTMLFormElement>) {
@@ -514,7 +456,7 @@ function Receitas() {
 
     const ingredientesValidos = ingredientesNovos.filter(
       (ingrediente) =>
-        ingrediente.nome.trim() && ingrediente.quantidade.trim(),
+        ingrediente.nome.trim() && ingrediente.quantidade.trim()
     );
 
     const etapas = preparoNovo
@@ -533,7 +475,9 @@ function Receitas() {
     }
 
     if (ingredientesValidos.length === 0) {
-      setErroFormulario("Adicione pelo menos um ingrediente com quantidade.");
+      setErroFormulario(
+        "Adicione pelo menos um ingrediente com quantidade."
+      );
       return;
     }
 
@@ -552,7 +496,9 @@ function Receitas() {
         !Number.isFinite(tempoNumerico) ||
         tempoNumerico <= 0)
     ) {
-      setErroFormulario("Informe um tempo de preparo válido, em minutos.");
+      setErroFormulario(
+        "Informe um tempo de preparo válido, em minutos."
+      );
       return;
     }
 
@@ -593,7 +539,8 @@ function Receitas() {
         }
 
         throw new Error(
-          mensagem || "Não foi possível salvar a receita no banco de dados.",
+          mensagem ||
+            "Não foi possível salvar a receita no banco de dados."
         );
       }
 
@@ -627,7 +574,7 @@ function Receitas() {
       setErroFormulario(
         erro instanceof Error
           ? erro.message
-          : "Não foi possível salvar sua receita.",
+          : "Não foi possível salvar sua receita."
       );
     } finally {
       setSalvandoReceita(false);
@@ -677,8 +624,12 @@ function Receitas() {
 
             <header className="receitas-cabecalho receitas-cadastro-cabecalho">
               <div>
-                <p className="receitas-eyebrow">COMPARTILHE SEU SABOR</p>
+                <p className="receitas-eyebrow">
+                  COMPARTILHE SEU SABOR
+                </p>
+
                 <h1>Adicionar nova receita</h1>
+
                 <p>
                   Preencha as informações, escolha uma foto e ensine como
                   preparar seu prato.
@@ -690,6 +641,7 @@ function Receitas() {
               <section className="receita-form-secao">
                 <div className="receita-form-secao-titulo">
                   <span aria-hidden="true">📸</span>
+
                   <div>
                     <h2>Foto da receita</h2>
                     <p>Escolha uma imagem para apresentar seu prato.</p>
@@ -716,6 +668,7 @@ function Receitas() {
                     <strong>
                       {imagemNova ? "Trocar foto" : "Adicionar foto"}
                     </strong>
+
                     <small>JPG, PNG ou WEBP · até 12 MB</small>
                   </span>
 
@@ -736,6 +689,7 @@ function Receitas() {
               <section className="receita-form-secao">
                 <div className="receita-form-secao-titulo">
                   <span aria-hidden="true">📝</span>
+
                   <div>
                     <h2>Informações da receita</h2>
                     <p>
@@ -747,6 +701,7 @@ function Receitas() {
                 <div className="receita-form-campos">
                   <label className="receita-campo receita-campo-largo">
                     Nome da receita *
+
                     <input
                       value={nomeNovo}
                       onChange={(evento) => setNomeNovo(evento.target.value)}
@@ -757,6 +712,7 @@ function Receitas() {
 
                   <label className="receita-campo">
                     Categoria *
+
                     <select
                       value={categoriaNova}
                       onChange={(evento) =>
@@ -798,17 +754,21 @@ function Receitas() {
 
                   <label className="receita-campo">
                     Tempo de preparo
+
                     <input
                       type="number"
                       min="1"
                       value={tempoNovo}
-                      onChange={(evento) => setTempoNovo(evento.target.value)}
+                      onChange={(evento) =>
+                        setTempoNovo(evento.target.value)
+                      }
                       placeholder="Ex.: 40 minutos"
                     />
                   </label>
 
                   <label className="receita-campo">
                     Quantas porções?
+
                     <input
                       type="number"
                       min="1"
@@ -825,6 +785,7 @@ function Receitas() {
                 <div className="receita-form-secao-titulo receita-form-titulo-com-acao">
                   <div className="receita-form-secao-titulo">
                     <span aria-hidden="true">🥕</span>
+
                     <div>
                       <h2>Ingredientes</h2>
                       <p>
@@ -855,13 +816,14 @@ function Receitas() {
                     >
                       <label className="receita-campo">
                         Quantidade
+
                         <input
                           value={ingrediente.quantidade}
                           onChange={(evento) =>
                             alterarIngrediente(
                               index,
                               "quantidade",
-                              evento.target.value,
+                              evento.target.value
                             )
                           }
                           placeholder="Ex.: 2 xícaras"
@@ -870,13 +832,14 @@ function Receitas() {
 
                       <label className="receita-campo">
                         Ingrediente
+
                         <input
                           value={ingrediente.nome}
                           onChange={(evento) =>
                             alterarIngrediente(
                               index,
                               "nome",
-                              evento.target.value,
+                              evento.target.value
                             )
                           }
                           placeholder="Ex.: farinha de trigo"
@@ -888,7 +851,7 @@ function Receitas() {
                         className="receita-remover-linha"
                         onClick={() =>
                           setIngredientesNovos((atuais) =>
-                            atuais.filter((_, i) => i !== index),
+                            atuais.filter((_, i) => i !== index)
                           )
                         }
                         disabled={ingredientesNovos.length === 1}
@@ -904,20 +867,24 @@ function Receitas() {
               <section className="receita-form-secao">
                 <div className="receita-form-secao-titulo">
                   <span aria-hidden="true">🍳</span>
+
                   <div>
                     <h2>Como fazer</h2>
                     <p>
-                      Escreva cada etapa em uma linha, na ordem em que deve ser
-                      realizada.
+                      Escreva cada etapa em uma linha, na ordem em que deve
+                      ser realizada.
                     </p>
                   </div>
                 </div>
 
                 <label className="receita-campo">
                   Modo de preparo *
+
                   <textarea
                     value={preparoNovo}
-                    onChange={(evento) => setPreparoNovo(evento.target.value)}
+                    onChange={(evento) =>
+                      setPreparoNovo(evento.target.value)
+                    }
                     placeholder={
                       "1. Separe e organize os ingredientes.\n2. Misture os ingredientes em uma tigela.\n3. Leve ao forno ou ao fogo até ficar pronto."
                     }
@@ -992,7 +959,9 @@ function Receitas() {
                 <header className="receita-detalhe-cabecalho">
                   <div>
                     <p className="receitas-eyebrow">MODO DE PREPARO</p>
+
                     <h1>{receitaSelecionada.nome}</h1>
+
                     <p className="receita-detalhe-descricao">
                       {receitaSelecionada.descricao}
                     </p>
@@ -1005,14 +974,138 @@ function Receitas() {
                     <span>
                       <strong>◷</strong> {receitaSelecionada.tempo}
                     </span>
+
                     <span>
                       <strong>♧</strong> {receitaSelecionada.porcoes} porções
                     </span>
+
                     <span>
                       <strong>◎</strong> {receitaSelecionada.dificuldade}
                     </span>
                   </div>
                 </header>
+
+                <section className="receita-adicionar-plano">
+                  <h2>Adicionar ao meu plano</h2>
+
+                  <p>
+                    Escolha um dos seus planos para incluir esta receita.
+                  </p>
+
+                  {carregandoPlanos ? (
+                    <p>Carregando seus planos...</p>
+                  ) : planos.length > 0 ? (
+                    <>
+                      <div className="receita-form-campos">
+                        <label className="receita-campo">
+                          Meu plano
+
+                          <select
+                            value={planoSelecionado}
+                            onChange={(evento) => {
+                              setPlanoSelecionado(evento.target.value);
+                              setDataRefeicao("");
+                              setErroPlano("");
+                              setMensagemPlano("");
+                            }}
+                          >
+                            <option value="">Selecione um plano</option>
+
+                            {planos.map((plano) => (
+                              <option key={plano.id} value={plano.id}>
+                                {plano.nome}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+
+                        <label className="receita-campo">
+                          Data da refeição
+
+                          <input
+                            type="date"
+                            value={dataRefeicao}
+                            min={planoEscolhido?.dataInicio}
+                            max={planoEscolhido?.dataFim}
+                            disabled={!planoEscolhido}
+                            onChange={(evento) => {
+                              setDataRefeicao(evento.target.value);
+                              setErroPlano("");
+                              setMensagemPlano("");
+                            }}
+                          />
+                        </label>
+
+                        <label className="receita-campo">
+                          Tipo de refeição
+
+                          <select
+                            value={tipoRefeicao}
+                            onChange={(evento) =>
+                              setTipoRefeicao(
+                                evento.target.value as TipoRefeicao
+                              )
+                            }
+                          >
+                            <option value="CAFE_DA_MANHA">
+                              Café da manhã
+                            </option>
+
+                            <option value="LANCHE">Lanche</option>
+                            <option value="ALMOCO">Almoço</option>
+                            <option value="JANTAR">Jantar</option>
+                          </select>
+                        </label>
+                      </div>
+
+                      {planoEscolhido && (
+                        <p>
+                          Período do plano: {planoEscolhido.dataInicio} até{" "}
+                          {planoEscolhido.dataFim}
+                        </p>
+                      )}
+
+                      <button
+                        type="button"
+                        className="receita-salvar"
+                        onClick={() => {
+                          void adicionarReceitaAoPlano();
+                        }}
+                        disabled={
+                          adicionandoAoPlano ||
+                          !planoSelecionado ||
+                          !dataRefeicao
+                        }
+                      >
+                        {adicionandoAoPlano
+                          ? "Adicionando..."
+                          : "Adicionar ao plano"}
+                      </button>
+                    </>
+                  ) : (
+                    <div>
+                      <p>Você ainda não possui planos cadastrados.</p>
+
+                      <button
+                        type="button"
+                        className="receita-salvar"
+                        onClick={() => navigate("/planos")}
+                      >
+                        Criar meu primeiro plano
+                      </button>
+                    </div>
+                  )}
+
+                  {erroPlano && (
+                    <p className="receita-form-erro" role="alert">
+                      {erroPlano}
+                    </p>
+                  )}
+
+                  {mensagemPlano && (
+                    <p role="status">{mensagemPlano}</p>
+                  )}
+                </section>
 
                 <div className="receita-detalhe-grade">
                   <section
@@ -1026,6 +1119,7 @@ function Receitas() {
                       >
                         🥕
                       </span>
+
                       <div>
                         <h2 id="ingredientes-titulo">Ingredientes</h2>
                         <p>Tudo que você vai precisar</p>
@@ -1039,9 +1133,10 @@ function Receitas() {
                             <span className="ingrediente-quantidade">
                               {ingrediente.quantidade}
                             </span>
+
                             <span>{ingrediente.nome}</span>
                           </li>
-                        ),
+                        )
                       )}
                     </ul>
                   </section>
@@ -1057,6 +1152,7 @@ function Receitas() {
                       >
                         🍳
                       </span>
+
                       <div>
                         <h2 id="preparo-titulo">Como fazer</h2>
                         <p>Siga o passo a passo</p>
@@ -1071,6 +1167,7 @@ function Receitas() {
                           <span className="receita-etapa-numero">
                             {index + 1}
                           </span>
+
                           <p>{etapa}</p>
                         </li>
                       ))}
@@ -1084,15 +1181,20 @@ function Receitas() {
           <>
             <header className="receitas-cabecalho">
               <div>
-                <p className="receitas-eyebrow">SEU CANTINHO NA COZINHA</p>
+                <p className="receitas-eyebrow">
+                  SEU CANTINHO NA COZINHA
+                </p>
+
                 <h1>Encontre sua próxima receita</h1>
+
                 <p>
-                  Pesquise pratos deliciosos e descubra como preparar cada um.
+                  Pesquise pratos deliciosos e descubra como preparar cada
+                  um.
                 </p>
               </div>
             </header>
 
-            {carregandoReceitas && <p>Carregando suas receitas...</p>}
+            {carregandoReceitas && <p>Carregando receitas...</p>}
 
             {erroCarregamento && (
               <p className="receita-form-erro" role="alert">
@@ -1156,6 +1258,7 @@ function Receitas() {
             <div className="receitas-lista-cabecalho">
               <div>
                 <h2>Receitas para você</h2>
+
                 <p>
                   {receitasFiltradas.length}{" "}
                   {receitasFiltradas.length === 1
@@ -1199,6 +1302,7 @@ function Receitas() {
 
                       <div className="receita-card-rodape">
                         <span>◷ {receita.tempo}</span>
+
                         <span>
                           Ver receita <strong aria-hidden="true">→</strong>
                         </span>
@@ -1207,12 +1311,20 @@ function Receitas() {
                   </button>
                 ))}
               </section>
-            ) : !carregandoReceitas ? (
+            ) : !carregandoReceitas && !erroCarregamento ? (
               <div className="receitas-vazio">
                 <span aria-hidden="true">🍽️</span>
-                <h3>Nenhuma receita encontrada</h3>
+
+                <h3>
+                  {busca || categoriaAtiva !== "Todas"
+                    ? "Nenhuma receita encontrada"
+                    : "Ainda não existem receitas cadastradas"}
+                </h3>
+
                 <p>
-                  Tente pesquisar por outro nome ou ingrediente.
+                  {busca || categoriaAtiva !== "Todas"
+                    ? "Tente pesquisar por outro nome ou ingrediente."
+                    : "Seja o primeiro a compartilhar uma receita com a comunidade."}
                 </p>
 
                 <button
@@ -1243,6 +1355,7 @@ function Receitas() {
           >
             ＋
           </span>
+
           <span>Adicionar receita</span>
         </button>
       )}
