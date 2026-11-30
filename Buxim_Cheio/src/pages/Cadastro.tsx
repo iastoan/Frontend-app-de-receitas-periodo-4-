@@ -9,6 +9,7 @@ function Cadastro() {
   const [nome, setNome] = useState("");
   const [email, setEmail] = useState("");
   const [senha, setSenha] = useState("");
+  const [confirmarSenha, setConfirmarSenha] = useState("");
   const [erro, setErro] = useState<string | null>(null);
   const [carregando, setCarregando] = useState(false);
 
@@ -18,15 +19,44 @@ function Cadastro() {
     event.preventDefault();
     setErro(null);
 
-    if (nome.trim() === "" || email.trim() === "" || senha.trim() === "") return;
+    if (
+      nome.trim() === "" ||
+      email.trim() === "" ||
+      senha.trim() === "" ||
+      confirmarSenha.trim() === ""
+    ) {
+      setErro("Preencha todos os campos.");
+      return;
+    }
+
+    if (senha.length < 6) {
+      setErro("A senha precisa ter pelo menos 6 caracteres.");
+      return;
+    }
+
+    if (senha !== confirmarSenha) {
+      setErro("As senhas não são iguais.");
+      return;
+    }
 
     setCarregando(true);
+
     try {
-      await authService.cadastrar(nome.trim(), email.trim(), senha);
+      await authService.cadastrar(
+        nome.trim(),
+        email.trim(),
+        senha,
+        confirmarSenha
+      );
+
       alert("Cadastro realizado com sucesso! Agora faça seu login.");
       navigate("/");
     } catch (e) {
-      setErro(e instanceof Error ? e.message : "Não foi possível criar a conta.");
+      setErro(
+        e instanceof Error
+          ? e.message
+          : "Não foi possível criar a conta."
+      );
     } finally {
       setCarregando(false);
     }
@@ -73,17 +103,42 @@ function Cadastro() {
               placeholder="Crie uma senha (mínimo 6 caracteres)"
               value={senha}
               onChange={(event) => setSenha(event.target.value)}
+              minLength={6}
+              required
+            />
+          </div>
+
+          <div className="form-group">
+            <label htmlFor="confirmar-senha">Confirmar senha</label>
+            <input
+              type="password"
+              id="confirmar-senha"
+              placeholder="Digite sua senha novamente"
+              value={confirmarSenha}
+              onChange={(event) => setConfirmarSenha(event.target.value)}
+              minLength={6}
               required
             />
           </div>
 
           {erro && (
-            <p role="alert" style={{ color: "#9b2c20", fontSize: "14px", margin: "12px 0 16px" }}>
+            <p
+              role="alert"
+              style={{
+                color: "#9b2c20",
+                fontSize: "14px",
+                margin: "12px 0 16px",
+              }}
+            >
               {erro}
             </p>
           )}
 
-          <button type="submit" className="cadastro-button" disabled={carregando}>
+          <button
+            type="submit"
+            className="cadastro-button"
+            disabled={carregando}
+          >
             {carregando ? "Criando conta..." : "Criar conta"}
           </button>
         </form>

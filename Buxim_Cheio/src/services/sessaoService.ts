@@ -1,18 +1,19 @@
-// Guarda no navegador quem está logado, só para mostrar o nome na tela.
-// O servidor não confia nesse valor: ele é só uma conveniência de exibição.
+
 const CHAVE = "receitasja-usuario";
 
 export interface UsuarioSessao {
   id: number;
   nome: string;
   email: string;
+  token: string;
+  tipo: string;
 }
 
 export function salvarUsuario(usuario: UsuarioSessao) {
   try {
     localStorage.setItem(CHAVE, JSON.stringify(usuario));
   } catch {
-    // Sem localStorage (janela privada, por exemplo), o nome só não aparece.
+    // Não foi possível salvar a sessão no navegador.
   }
 }
 
@@ -25,10 +26,14 @@ export function lerUsuario(): UsuarioSessao | null {
   }
 }
 
+export function obterToken(): string | null {
+  return lerUsuario()?.token ?? null;
+}
+
 export function limparUsuario() {
   try {
     localStorage.removeItem(CHAVE);
   } catch {
-    // Nada a fazer se o navegador bloqueou o armazenamento.
+    // Nada a fazer se o navegador bloquear o armazenamento.
   }
 }

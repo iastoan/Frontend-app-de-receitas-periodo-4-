@@ -1,6 +1,8 @@
-import { useMemo, useState } from "react";
+
+import { useEffect, useMemo, useState } from "react";
 import type { ChangeEvent, FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
+import { obterToken } from "../services/sessaoService";
 import "./Home.css";
 import "./Receitas.css";
 
@@ -20,6 +22,32 @@ interface Receita {
   imagem: string;
   ingredientes: Ingrediente[];
   preparo: string[];
+}
+
+interface ReceitaApi {
+  id: number;
+  nome: string;
+  descricao: string;
+  categoria: string;
+  imagem: string;
+  tempoPreparo: number | null;
+  porcoes: number;
+  ingredientes: Ingrediente[];
+  preparo: string[];
+}
+
+interface ReceitaSalvaApi {
+  id: number;
+  nome: string;
+  imagem: string;
+  tempoPreparo: number | null;
+  porcoes: number;
+}
+
+interface CategoriaApi {
+  id: number;
+  nome: string;
+  descricao: string;
 }
 
 const RECEITAS: Receita[] = [
@@ -196,8 +224,6 @@ const RECEITAS: Receita[] = [
   },
 ];
 
-const CHAVE_RECEITAS_SALVAS = "receitasja-receitas-personalizadas-v1";
-
 const MENU = [
   { label: "Início", path: "/home" },
   { label: "Receitas", path: "/receitas" },
@@ -209,22 +235,25 @@ const MENU = [
 
 function Receitas() {
   const navigate = useNavigate();
-  const [receitas, setReceitas] = useState<Receita[]>(() => {
-    try {
-      const receitasSalvas = localStorage.getItem(CHAVE_RECEITAS_SALVAS);
-      if (receitasSalvas) {
-        const receitasPersonalizadas = JSON.parse(receitasSalvas) as Receita[];
-        if (Array.isArray(receitasPersonalizadas)) return [...RECEITAS, ...receitasPersonalizadas];
-      }
-    } catch (erro) {
-      console.error("Não foi possível carregar as receitas salvas:", erro);
-    }
-    return RECEITAS;
-  });
+
+  const API_URL: string =
+    import.meta.env.VITE_API_URL ?? "http://localhost:8080";
+
+  const [receitas, setReceitas] = useState<Receita[]>(RECEITAS);
+  const [carregandoReceitas, setCarregandoReceitas] = useState(true);
+  const [erroCarregamento, setErroCarregamento] = useState("");
+
+  const [categoriasBanco, setCategoriasBanco] = useState<CategoriaApi[]>([]);
+  const [carregandoCategorias, setCarregandoCategorias] = useState(false);
+  const [erroCategorias, setErroCategorias] = useState("");
+
   const [busca, setBusca] = useState("");
   const [categoriaAtiva, setCategoriaAtiva] = useState("Todas");
-  const [receitaSelecionada, setReceitaSelecionada] = useState<Receita | null>(null);
+  const [receitaSelecionada, setReceitaSelecionada] =
+    useState<Receita | null>(null);
   const [mostrarFormulario, setMostrarFormulario] = useState(false);
+  const [salvandoReceita, setSalvandoReceita] = useState(false);
+
   const [nomeNovo, setNomeNovo] = useState("");
   const [categoriaNova, setCategoriaNova] = useState("");
   const [tempoNovo, setTempoNovo] = useState("");
@@ -237,8 +266,124 @@ function Receitas() {
   const [erroFormulario, setErroFormulario] = useState("");
   const [erroImagem, setErroImagem] = useState("");
 
+  // Carrega as receitas pessoais do usuário.
+  useEffect(() => {
+    async function carregarReceitas() {
+      const token = obterToken();
 
-  const categorias = ["Todas", ...Array.from(new Set(receitas.map((r) => r.categoria)))];
+      if (!token) {
+        setErroCarregamento(
+          "Sua sessão não foi encontrada. Faça login novamente.",
+        );
+        setCarregandoReceitas(false);
+        return;
+      }
+
+      try {
+        const resposta = await fetch(`${API_URL}/api/receitas/minhas`, {
+          method: "GET",
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        });
+
+        if (!resposta.ok) {
+          if (resposta.status === 401 || resposta.status === 403) {
+            throw new Error("Sua sessão expirou. Faça login novamente.");
+          }
+
+          throw new Error("Não foi possível carregar suas receitas.");
+        }
+
+        const dados: ReceitaApi[] = await resposta.json();
+
+        const receitasPersonalizadas: Receita[] = dados.map((receita) => ({
+          id: receita.id,
+          nome: receita.nome,
+          categoria: receita.categoria,
+          descricao: receita.descricao,
+          tempo:
+            receita.tempoPreparo !== null
+              ? `${receita.tempoPreparo} min`
+              : "Não informado",
+          porcoes: receita.porcoes,
+          dificuldade: "Personalizada",
+          imagem: receita.imagem || "",
+          ingredientes: receita.ingredientes || [],
+          preparo: receita.preparo || [],
+        }));
+
+        setReceitas([...RECEITAS, ...receitasPersonalizadas]);
+        setErroCarregamento("");
+      } catch (erro) {
+        console.error("Erro ao carregar receitas:", erro);
+        setErroCarregamento(
+          erro instanceof Error
+            ? erro.message
+            : "Erro ao carregar suas receitas.",
+        );
+      } finally {
+        setCarregandoReceitas(false);
+      }
+    }
+
+    void carregarReceitas();
+  }, [API_URL]);
+
+  // Carrega as categorias cadastradas no PostgreSQL.
+  useEffect(() => {
+    async function carregarCategorias() {
+      const token = obterToken();
+
+      if (!token) {
+        setErroCategorias(
+          "Sua sessão não foi encontrada. Faça login novamente.",
+        );
+        return;
+      }
+
+      setCarregandoCategorias(true);
+      setErroCategorias("");
+
+      try {
+        const resposta = await fetch(`${API_URL}/api/categorias`, {
+          method: "GET",
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        });
+
+        if (!resposta.ok) {
+          if (resposta.status === 401 || resposta.status === 403) {
+            throw new Error("Sua sessão expirou. Faça login novamente.");
+          }
+
+          throw new Error("Não foi possível carregar as categorias.");
+        }
+
+        const dados: CategoriaApi[] = await resposta.json();
+
+        setCategoriasBanco(dados);
+      } catch (erro) {
+        console.error("Erro ao carregar categorias:", erro);
+
+        setErroCategorias(
+          erro instanceof Error
+            ? erro.message
+            : "Erro ao carregar as categorias.",
+        );
+      } finally {
+        setCarregandoCategorias(false);
+      }
+    }
+
+    void carregarCategorias();
+  }, [API_URL]);
+
+  const categoriasFiltro = [
+    "Todas",
+    ...Array.from(new Set(receitas.map((receita) => receita.categoria))),
+  ];
 
   const receitasFiltradas = useMemo(() => {
     const termo = busca.trim().toLocaleLowerCase("pt-BR");
@@ -246,6 +391,7 @@ function Receitas() {
     return receitas.filter((receita) => {
       const correspondeCategoria =
         categoriaAtiva === "Todas" || receita.categoria === categoriaAtiva;
+
       const correspondeBusca =
         termo.length === 0 ||
         receita.nome.toLocaleLowerCase("pt-BR").includes(termo) ||
@@ -295,20 +441,30 @@ function Receitas() {
     try {
       const bitmap = await createImageBitmap(arquivo);
       const limite = 1000;
-      const escala = Math.min(1, limite / Math.max(bitmap.width, bitmap.height));
+      const escala = Math.min(
+        1,
+        limite / Math.max(bitmap.width, bitmap.height),
+      );
+
       const canvas = document.createElement("canvas");
       canvas.width = Math.max(1, Math.round(bitmap.width * escala));
       canvas.height = Math.max(1, Math.round(bitmap.height * escala));
+
       const contexto = canvas.getContext("2d");
 
-      if (!contexto) throw new Error("Não foi possível processar a imagem.");
+      if (!contexto) {
+        throw new Error("Não foi possível processar a imagem.");
+      }
 
       contexto.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
       bitmap.close();
 
       const imagemComprimida = await new Promise<Blob>((resolve, reject) => {
         canvas.toBlob(
-          (blob) => (blob ? resolve(blob) : reject(new Error("Falha ao comprimir imagem."))),
+          (blob) =>
+            blob
+              ? resolve(blob)
+              : reject(new Error("Falha ao comprimir imagem.")),
           "image/jpeg",
           0.72,
         );
@@ -317,20 +473,27 @@ function Receitas() {
       const imagemBase64 = await new Promise<string>((resolve, reject) => {
         const leitor = new FileReader();
         leitor.onload = () => resolve(String(leitor.result));
-        leitor.onerror = () => reject(new Error("Não foi possível ler a imagem."));
+        leitor.onerror = () =>
+          reject(new Error("Não foi possível ler a imagem."));
         leitor.readAsDataURL(imagemComprimida);
       });
 
       setImagemNova(imagemBase64);
     } catch (erro) {
       console.error(erro);
-      setErroImagem("Não foi possível carregar essa imagem. Tente outro arquivo.");
+      setErroImagem(
+        "Não foi possível carregar essa imagem. Tente outro arquivo.",
+      );
     }
 
     evento.target.value = "";
   }
 
-  function alterarIngrediente(index: number, campo: keyof Ingrediente, valor: string) {
+  function alterarIngrediente(
+    index: number,
+    campo: keyof Ingrediente,
+    valor: string,
+  ) {
     setIngredientesNovos((atuais) =>
       atuais.map((ingrediente, i) =>
         i === index ? { ...ingrediente, [campo]: valor } : ingrediente,
@@ -338,13 +501,22 @@ function Receitas() {
     );
   }
 
-  function salvarReceita(evento: FormEvent<HTMLFormElement>) {
+  async function salvarReceita(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
     setErroFormulario("");
 
+    const token = obterToken();
+
+    if (!token) {
+      setErroFormulario("Sua sessão expirou. Faça login novamente.");
+      return;
+    }
+
     const ingredientesValidos = ingredientesNovos.filter(
-      (ingrediente) => ingrediente.nome.trim() && ingrediente.quantidade.trim(),
+      (ingrediente) =>
+        ingrediente.nome.trim() && ingrediente.quantidade.trim(),
     );
+
     const etapas = preparoNovo
       .split(/\r?\n/)
       .map((etapa) => etapa.trim())
@@ -370,35 +542,96 @@ function Receitas() {
       return;
     }
 
-    const novaReceita: Receita = {
-      id: Date.now(),
-      nome: nomeNovo.trim(),
-      categoria: categoriaNova.trim(),
-      descricao: "Receita adicionada por você. Confira os ingredientes e o modo de preparo.",
-      tempo: tempoNovo.trim() || "Não informado",
-      porcoes: Math.max(1, Number.parseInt(porcoesNovas, 10) || 1),
-      dificuldade: "Personalizada",
-      imagem: imagemNova,
-      ingredientes: ingredientesValidos,
-      preparo: etapas,
-    };
+    const tempoNumerico = tempoNovo.trim()
+      ? Number.parseInt(tempoNovo, 10)
+      : null;
 
-    const receitasAtualizadas = [...receitas, novaReceita];
-    try {
-      const receitasPersonalizadas = receitasAtualizadas.filter((receita) => receita.id > 6);
-      localStorage.setItem(CHAVE_RECEITAS_SALVAS, JSON.stringify(receitasPersonalizadas));
-    } catch (erro) {
-      console.error("Não foi possível salvar a receita neste navegador:", erro);
-      setErroFormulario("Não foi possível salvar. O armazenamento do navegador pode estar cheio; tente uma imagem menor ou remova receitas antigas.");
+    if (
+      tempoNovo.trim() &&
+      (tempoNumerico === null ||
+        !Number.isFinite(tempoNumerico) ||
+        tempoNumerico <= 0)
+    ) {
+      setErroFormulario("Informe um tempo de preparo válido, em minutos.");
       return;
     }
 
-    setReceitas(receitasAtualizadas);
-    setBusca("");
-    setCategoriaAtiva("Todas");
-    setReceitaSelecionada(novaReceita);
-    setMostrarFormulario(false);
-    limparFormulario();
+    const porcoes = Math.max(1, Number.parseInt(porcoesNovas, 10) || 1);
+
+    const dadosReceita = {
+      nome: nomeNovo.trim(),
+      descricao:
+        "Receita adicionada por você. Confira os ingredientes e o modo de preparo.",
+      categoria: categoriaNova,
+      tempoPreparo: tempoNumerico,
+      porcoes,
+      imagem: imagemNova,
+      ingredientes: ingredientesValidos.map((ingrediente) => ({
+        nome: ingrediente.nome.trim(),
+        quantidade: ingrediente.quantidade.trim(),
+      })),
+      preparo: etapas,
+    };
+
+    setSalvandoReceita(true);
+
+    try {
+      const resposta = await fetch(`${API_URL}/api/receitas`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify(dadosReceita),
+      });
+
+      if (!resposta.ok) {
+        const mensagem = await resposta.text();
+
+        if (resposta.status === 401 || resposta.status === 403) {
+          throw new Error("Sua sessão expirou. Faça login novamente.");
+        }
+
+        throw new Error(
+          mensagem || "Não foi possível salvar a receita no banco de dados.",
+        );
+      }
+
+      const receitaSalva: ReceitaSalvaApi = await resposta.json();
+
+      const novaReceita: Receita = {
+        id: receitaSalva.id,
+        nome: receitaSalva.nome,
+        categoria: categoriaNova,
+        descricao: dadosReceita.descricao,
+        tempo:
+          receitaSalva.tempoPreparo !== null
+            ? `${receitaSalva.tempoPreparo} min`
+            : "Não informado",
+        porcoes: receitaSalva.porcoes,
+        dificuldade: "Personalizada",
+        imagem: receitaSalva.imagem || imagemNova,
+        ingredientes: ingredientesValidos,
+        preparo: etapas,
+      };
+
+      setReceitas((atuais) => [...atuais, novaReceita]);
+      setBusca("");
+      setCategoriaAtiva("Todas");
+      setReceitaSelecionada(novaReceita);
+      setMostrarFormulario(false);
+      limparFormulario();
+    } catch (erro) {
+      console.error("Erro ao salvar receita:", erro);
+
+      setErroFormulario(
+        erro instanceof Error
+          ? erro.message
+          : "Não foi possível salvar sua receita.",
+      );
+    } finally {
+      setSalvandoReceita(false);
+    }
   }
 
   return (
@@ -419,7 +652,11 @@ function Receitas() {
           ))}
         </nav>
 
-        <button type="button" className="logout-button" onClick={() => navigate("/")}>
+        <button
+          type="button"
+          className="logout-button"
+          onClick={() => navigate("/")}
+        >
           Sair da conta
         </button>
       </aside>
@@ -442,7 +679,10 @@ function Receitas() {
               <div>
                 <p className="receitas-eyebrow">COMPARTILHE SEU SABOR</p>
                 <h1>Adicionar nova receita</h1>
-                <p>Preencha as informações, escolha uma foto e ensine como preparar seu prato.</p>
+                <p>
+                  Preencha as informações, escolha uma foto e ensine como
+                  preparar seu prato.
+                </p>
               </div>
             </header>
 
@@ -458,17 +698,39 @@ function Receitas() {
 
                 <label className="receita-upload-area">
                   {imagemNova ? (
-                    <img src={imagemNova} alt="Prévia da receita" className="receita-upload-preview" />
+                    <img
+                      src={imagemNova}
+                      alt="Prévia da receita"
+                      className="receita-upload-preview"
+                    />
                   ) : (
-                    <span className="receita-upload-placeholder" aria-hidden="true">＋</span>
+                    <span
+                      className="receita-upload-placeholder"
+                      aria-hidden="true"
+                    >
+                      ＋
+                    </span>
                   )}
+
                   <span className="receita-upload-texto">
-                    <strong>{imagemNova ? "Trocar foto" : "Adicionar foto"}</strong>
+                    <strong>
+                      {imagemNova ? "Trocar foto" : "Adicionar foto"}
+                    </strong>
                     <small>JPG, PNG ou WEBP · até 12 MB</small>
                   </span>
-                  <input type="file" accept="image/*" onChange={(evento) => { void selecionarImagem(evento); }} />
+
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={(evento) => {
+                      void selecionarImagem(evento);
+                    }}
+                  />
                 </label>
-                {erroImagem && <p className="receita-form-erro">{erroImagem}</p>}
+
+                {erroImagem && (
+                  <p className="receita-form-erro">{erroImagem}</p>
+                )}
               </section>
 
               <section className="receita-form-secao">
@@ -476,26 +738,85 @@ function Receitas() {
                   <span aria-hidden="true">📝</span>
                   <div>
                     <h2>Informações da receita</h2>
-                    <p>Conte qual é o prato e algumas informações básicas.</p>
+                    <p>
+                      Conte qual é o prato e algumas informações básicas.
+                    </p>
                   </div>
                 </div>
 
                 <div className="receita-form-campos">
                   <label className="receita-campo receita-campo-largo">
                     Nome da receita *
-                    <input value={nomeNovo} onChange={(evento) => setNomeNovo(evento.target.value)} placeholder="Ex.: Bolo de cenoura" required />
+                    <input
+                      value={nomeNovo}
+                      onChange={(evento) => setNomeNovo(evento.target.value)}
+                      placeholder="Ex.: Bolo de cenoura"
+                      required
+                    />
                   </label>
+
                   <label className="receita-campo">
                     Categoria *
-                    <input value={categoriaNova} onChange={(evento) => setCategoriaNova(evento.target.value)} placeholder="Ex.: Sobremesas" required />
+                    <select
+                      value={categoriaNova}
+                      onChange={(evento) =>
+                        setCategoriaNova(evento.target.value)
+                      }
+                      required
+                      disabled={
+                        carregandoCategorias ||
+                        categoriasBanco.length === 0
+                      }
+                    >
+                      <option value="">
+                        {carregandoCategorias
+                          ? "Carregando categorias..."
+                          : "Selecione uma categoria"}
+                      </option>
+
+                      {categoriasBanco.map((categoria) => (
+                        <option key={categoria.id} value={categoria.nome}>
+                          {categoria.nome}
+                        </option>
+                      ))}
+                    </select>
+
+                    {erroCategorias && (
+                      <small className="receita-form-erro">
+                        {erroCategorias}
+                      </small>
+                    )}
+
+                    {!carregandoCategorias &&
+                      !erroCategorias &&
+                      categoriasBanco.length === 0 && (
+                        <small className="receita-form-erro">
+                          Nenhuma categoria foi encontrada no banco.
+                        </small>
+                      )}
                   </label>
+
                   <label className="receita-campo">
                     Tempo de preparo
-                    <input value={tempoNovo} onChange={(evento) => setTempoNovo(evento.target.value)} placeholder="Ex.: 40 min" />
+                    <input
+                      type="number"
+                      min="1"
+                      value={tempoNovo}
+                      onChange={(evento) => setTempoNovo(evento.target.value)}
+                      placeholder="Ex.: 40 minutos"
+                    />
                   </label>
+
                   <label className="receita-campo">
                     Quantas porções?
-                    <input type="number" min="1" value={porcoesNovas} onChange={(evento) => setPorcoesNovas(evento.target.value)} />
+                    <input
+                      type="number"
+                      min="1"
+                      value={porcoesNovas}
+                      onChange={(evento) =>
+                        setPorcoesNovas(evento.target.value)
+                      }
+                    />
                   </label>
                 </div>
               </section>
@@ -506,13 +827,21 @@ function Receitas() {
                     <span aria-hidden="true">🥕</span>
                     <div>
                       <h2>Ingredientes</h2>
-                      <p>Informe o nome e a quantidade de cada ingrediente.</p>
+                      <p>
+                        Informe o nome e a quantidade de cada ingrediente.
+                      </p>
                     </div>
                   </div>
+
                   <button
                     type="button"
                     className="receita-adicionar-linha"
-                    onClick={() => setIngredientesNovos((atuais) => [...atuais, { quantidade: "", nome: "" }])}
+                    onClick={() =>
+                      setIngredientesNovos((atuais) => [
+                        ...atuais,
+                        { quantidade: "", nome: "" },
+                      ])
+                    }
                   >
                     ＋ Adicionar ingrediente
                   </button>
@@ -520,19 +849,48 @@ function Receitas() {
 
                 <div className="receita-ingredientes-form">
                   {ingredientesNovos.map((ingrediente, index) => (
-                    <div className="receita-ingrediente-linha" key={`ingrediente-${index}`}>
+                    <div
+                      className="receita-ingrediente-linha"
+                      key={`ingrediente-${index}`}
+                    >
                       <label className="receita-campo">
                         Quantidade
-                        <input value={ingrediente.quantidade} onChange={(evento) => alterarIngrediente(index, "quantidade", evento.target.value)} placeholder="Ex.: 2 xícaras" />
+                        <input
+                          value={ingrediente.quantidade}
+                          onChange={(evento) =>
+                            alterarIngrediente(
+                              index,
+                              "quantidade",
+                              evento.target.value,
+                            )
+                          }
+                          placeholder="Ex.: 2 xícaras"
+                        />
                       </label>
+
                       <label className="receita-campo">
                         Ingrediente
-                        <input value={ingrediente.nome} onChange={(evento) => alterarIngrediente(index, "nome", evento.target.value)} placeholder="Ex.: farinha de trigo" />
+                        <input
+                          value={ingrediente.nome}
+                          onChange={(evento) =>
+                            alterarIngrediente(
+                              index,
+                              "nome",
+                              evento.target.value,
+                            )
+                          }
+                          placeholder="Ex.: farinha de trigo"
+                        />
                       </label>
+
                       <button
                         type="button"
                         className="receita-remover-linha"
-                        onClick={() => setIngredientesNovos((atuais) => atuais.filter((_, i) => i !== index))}
+                        onClick={() =>
+                          setIngredientesNovos((atuais) =>
+                            atuais.filter((_, i) => i !== index),
+                          )
+                        }
                         disabled={ingredientesNovos.length === 1}
                         aria-label={`Remover ingrediente ${index + 1}`}
                       >
@@ -548,47 +906,86 @@ function Receitas() {
                   <span aria-hidden="true">🍳</span>
                   <div>
                     <h2>Como fazer</h2>
-                    <p>Escreva cada etapa em uma linha, na ordem em que deve ser realizada.</p>
+                    <p>
+                      Escreva cada etapa em uma linha, na ordem em que deve ser
+                      realizada.
+                    </p>
                   </div>
                 </div>
+
                 <label className="receita-campo">
                   Modo de preparo *
                   <textarea
                     value={preparoNovo}
                     onChange={(evento) => setPreparoNovo(evento.target.value)}
-                    placeholder={"1. Separe e organize os ingredientes.\n2. Misture os ingredientes em uma tigela.\n3. Leve ao forno ou ao fogo até ficar pronto."}
+                    placeholder={
+                      "1. Separe e organize os ingredientes.\n2. Misture os ingredientes em uma tigela.\n3. Leve ao forno ou ao fogo até ficar pronto."
+                    }
                     rows={7}
                     required
                   />
                 </label>
               </section>
 
-              {erroFormulario && <p className="receita-form-erro receita-form-erro-geral" role="alert">{erroFormulario}</p>}
+              {erroFormulario && (
+                <p
+                  className="receita-form-erro receita-form-erro-geral"
+                  role="alert"
+                >
+                  {erroFormulario}
+                </p>
+              )}
 
               <div className="receita-form-acoes">
-                <button type="button" className="receita-cancelar" onClick={() => { setMostrarFormulario(false); limparFormulario(); }}>
+                <button
+                  type="button"
+                  className="receita-cancelar"
+                  onClick={() => {
+                    setMostrarFormulario(false);
+                    limparFormulario();
+                  }}
+                  disabled={salvandoReceita}
+                >
                   Cancelar
                 </button>
-                <button type="submit" className="receita-salvar">
-                  Salvar receita
+
+                <button
+                  type="submit"
+                  className="receita-salvar"
+                  disabled={
+                    salvandoReceita ||
+                    carregandoCategorias ||
+                    categoriasBanco.length === 0
+                  }
+                >
+                  {salvandoReceita ? "Salvando..." : "Salvar receita"}
                 </button>
               </div>
             </form>
           </>
         ) : receitaSelecionada ? (
           <>
-            <button type="button" className="receitas-voltar" onClick={voltarParaLista}>
+            <button
+              type="button"
+              className="receitas-voltar"
+              onClick={voltarParaLista}
+            >
               <span aria-hidden="true">←</span> Voltar para receitas
             </button>
 
             <article className="receita-detalhe">
               <div className="receita-detalhe-imagem-wrap">
-                <img
-                  className="receita-detalhe-imagem"
-                  src={receitaSelecionada.imagem}
-                  alt={receitaSelecionada.nome}
-                />
-                <span className="receita-detalhe-categoria">{receitaSelecionada.categoria}</span>
+                {receitaSelecionada.imagem ? (
+                  <img
+                    className="receita-detalhe-imagem"
+                    src={receitaSelecionada.imagem}
+                    alt={receitaSelecionada.nome}
+                  />
+                ) : null}
+
+                <span className="receita-detalhe-categoria">
+                  {receitaSelecionada.categoria}
+                </span>
               </div>
 
               <div className="receita-detalhe-conteudo">
@@ -596,20 +993,39 @@ function Receitas() {
                   <div>
                     <p className="receitas-eyebrow">MODO DE PREPARO</p>
                     <h1>{receitaSelecionada.nome}</h1>
-                    <p className="receita-detalhe-descricao">{receitaSelecionada.descricao}</p>
+                    <p className="receita-detalhe-descricao">
+                      {receitaSelecionada.descricao}
+                    </p>
                   </div>
 
-                  <div className="receita-infos" aria-label="Informações da receita">
-                    <span><strong>◷</strong> {receitaSelecionada.tempo}</span>
-                    <span><strong>♧</strong> {receitaSelecionada.porcoes} porções</span>
-                    <span><strong>◎</strong> {receitaSelecionada.dificuldade}</span>
+                  <div
+                    className="receita-infos"
+                    aria-label="Informações da receita"
+                  >
+                    <span>
+                      <strong>◷</strong> {receitaSelecionada.tempo}
+                    </span>
+                    <span>
+                      <strong>♧</strong> {receitaSelecionada.porcoes} porções
+                    </span>
+                    <span>
+                      <strong>◎</strong> {receitaSelecionada.dificuldade}
+                    </span>
                   </div>
                 </header>
 
                 <div className="receita-detalhe-grade">
-                  <section className="receita-bloco" aria-labelledby="ingredientes-titulo">
+                  <section
+                    className="receita-bloco"
+                    aria-labelledby="ingredientes-titulo"
+                  >
                     <div className="receita-bloco-titulo">
-                      <span className="receita-bloco-icone" aria-hidden="true">🥕</span>
+                      <span
+                        className="receita-bloco-icone"
+                        aria-hidden="true"
+                      >
+                        🥕
+                      </span>
                       <div>
                         <h2 id="ingredientes-titulo">Ingredientes</h2>
                         <p>Tudo que você vai precisar</p>
@@ -617,18 +1033,30 @@ function Receitas() {
                     </div>
 
                     <ul className="receita-ingredientes">
-                      {receitaSelecionada.ingredientes.map((ingrediente, index) => (
-                        <li key={`${ingrediente.nome}-${index}`}>
-                          <span className="ingrediente-quantidade">{ingrediente.quantidade}</span>
-                          <span>{ingrediente.nome}</span>
-                        </li>
-                      ))}
+                      {receitaSelecionada.ingredientes.map(
+                        (ingrediente, index) => (
+                          <li key={`${ingrediente.nome}-${index}`}>
+                            <span className="ingrediente-quantidade">
+                              {ingrediente.quantidade}
+                            </span>
+                            <span>{ingrediente.nome}</span>
+                          </li>
+                        ),
+                      )}
                     </ul>
                   </section>
 
-                  <section className="receita-bloco receita-preparo" aria-labelledby="preparo-titulo">
+                  <section
+                    className="receita-bloco receita-preparo"
+                    aria-labelledby="preparo-titulo"
+                  >
                     <div className="receita-bloco-titulo">
-                      <span className="receita-bloco-icone" aria-hidden="true">🍳</span>
+                      <span
+                        className="receita-bloco-icone"
+                        aria-hidden="true"
+                      >
+                        🍳
+                      </span>
                       <div>
                         <h2 id="preparo-titulo">Como fazer</h2>
                         <p>Siga o passo a passo</p>
@@ -637,8 +1065,12 @@ function Receitas() {
 
                     <ol className="receita-etapas">
                       {receitaSelecionada.preparo.map((etapa, index) => (
-                        <li key={`${receitaSelecionada.id}-etapa-${index}`}>
-                          <span className="receita-etapa-numero">{index + 1}</span>
+                        <li
+                          key={`${receitaSelecionada.id}-etapa-${index}`}
+                        >
+                          <span className="receita-etapa-numero">
+                            {index + 1}
+                          </span>
                           <p>{etapa}</p>
                         </li>
                       ))}
@@ -654,13 +1086,32 @@ function Receitas() {
               <div>
                 <p className="receitas-eyebrow">SEU CANTINHO NA COZINHA</p>
                 <h1>Encontre sua próxima receita</h1>
-                <p>Pesquise pratos deliciosos e descubra como preparar cada um.</p>
+                <p>
+                  Pesquise pratos deliciosos e descubra como preparar cada um.
+                </p>
               </div>
             </header>
 
+            {carregandoReceitas && <p>Carregando suas receitas...</p>}
+
+            {erroCarregamento && (
+              <p className="receita-form-erro" role="alert">
+                {erroCarregamento}
+              </p>
+            )}
+
             <div className="receitas-pesquisa">
-              <span className="receitas-pesquisa-icone" aria-hidden="true">⌕</span>
-              <label className="sr-only" htmlFor="pesquisa-receitas">Pesquisar receitas</label>
+              <span
+                className="receitas-pesquisa-icone"
+                aria-hidden="true"
+              >
+                ⌕
+              </span>
+
+              <label className="sr-only" htmlFor="pesquisa-receitas">
+                Pesquisar receitas
+              </label>
+
               <input
                 id="pesquisa-receitas"
                 type="search"
@@ -668,6 +1119,7 @@ function Receitas() {
                 value={busca}
                 onChange={(evento) => setBusca(evento.target.value)}
               />
+
               {busca && (
                 <button
                   type="button"
@@ -680,12 +1132,19 @@ function Receitas() {
               )}
             </div>
 
-            <div className="receitas-filtros" aria-label="Filtrar por categoria">
-              {categorias.map((categoria) => (
+            <div
+              className="receitas-filtros"
+              aria-label="Filtrar por categoria"
+            >
+              {categoriasFiltro.map((categoria) => (
                 <button
                   key={categoria}
                   type="button"
-                  className={categoriaAtiva === categoria ? "receita-filtro ativo" : "receita-filtro"}
+                  className={
+                    categoriaAtiva === categoria
+                      ? "receita-filtro ativo"
+                      : "receita-filtro"
+                  }
                   onClick={() => setCategoriaAtiva(categoria)}
                   aria-pressed={categoriaAtiva === categoria}
                 >
@@ -697,12 +1156,20 @@ function Receitas() {
             <div className="receitas-lista-cabecalho">
               <div>
                 <h2>Receitas para você</h2>
-                <p>{receitasFiltradas.length} {receitasFiltradas.length === 1 ? "receita encontrada" : "receitas encontradas"}</p>
+                <p>
+                  {receitasFiltradas.length}{" "}
+                  {receitasFiltradas.length === 1
+                    ? "receita encontrada"
+                    : "receitas encontradas"}
+                </p>
               </div>
             </div>
 
-            {receitasFiltradas.length > 0 ? (
-              <section className="receitas-grade" aria-label="Lista de receitas">
+            {!carregandoReceitas && receitasFiltradas.length > 0 ? (
+              <section
+                className="receitas-grade"
+                aria-label="Lista de receitas"
+              >
                 {receitasFiltradas.map((receita) => (
                   <button
                     type="button"
@@ -712,25 +1179,42 @@ function Receitas() {
                     aria-label={`Ver receita: ${receita.nome}`}
                   >
                     <div className="receita-card-imagem-wrap">
-                      <img src={receita.imagem} alt={receita.nome} className="receita-card-imagem" loading="lazy" />
-                      <span className="receita-card-categoria">{receita.categoria}</span>
+                      {receita.imagem ? (
+                        <img
+                          src={receita.imagem}
+                          alt={receita.nome}
+                          className="receita-card-imagem"
+                          loading="lazy"
+                        />
+                      ) : null}
+
+                      <span className="receita-card-categoria">
+                        {receita.categoria}
+                      </span>
                     </div>
+
                     <div className="receita-card-conteudo">
                       <h3>{receita.nome}</h3>
                       <p>{receita.descricao}</p>
+
                       <div className="receita-card-rodape">
                         <span>◷ {receita.tempo}</span>
-                        <span>Ver receita <strong aria-hidden="true">→</strong></span>
+                        <span>
+                          Ver receita <strong aria-hidden="true">→</strong>
+                        </span>
                       </div>
                     </div>
                   </button>
                 ))}
               </section>
-            ) : (
+            ) : !carregandoReceitas ? (
               <div className="receitas-vazio">
                 <span aria-hidden="true">🍽️</span>
                 <h3>Nenhuma receita encontrada</h3>
-                <p>Tente pesquisar por outro nome ou ingrediente.</p>
+                <p>
+                  Tente pesquisar por outro nome ou ingrediente.
+                </p>
+
                 <button
                   type="button"
                   onClick={() => {
@@ -741,10 +1225,11 @@ function Receitas() {
                   Limpar filtros
                 </button>
               </div>
-            )}
+            ) : null}
           </>
         )}
       </main>
+
       {!mostrarFormulario && !receitaSelecionada && (
         <button
           type="button"
@@ -752,7 +1237,12 @@ function Receitas() {
           onClick={() => setMostrarFormulario(true)}
           aria-label="Adicionar uma nova receita"
         >
-          <span className="receita-adicionar-mais" aria-hidden="true">＋</span>
+          <span
+            className="receita-adicionar-mais"
+            aria-hidden="true"
+          >
+            ＋
+          </span>
           <span>Adicionar receita</span>
         </button>
       )}
