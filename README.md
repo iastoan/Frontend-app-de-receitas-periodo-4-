@@ -15,7 +15,7 @@ Wanderson da Silva Santos: Api, Banco de Dados
 
 Gabriel Nascimento de Souza: Documentação, Design, FRontEnd React + JavaScript
 
-# Buxim Cheio
+# NUTRIPLAN
 
 ### Sistema de receitas culinárias e planejamento alimentar
 
