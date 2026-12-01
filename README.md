@@ -44,7 +44,7 @@ Desenvolver uma plataforma que auxilie os usuários na organização de sua alim
 - **Perfil:** gerenciamento das informações do usuário.
 - **Configurações:** personalização da experiência, incluindo o modo claro e escuro.
 
-## 🛠️ Tecnologias utilizadas
+## Tecnologias utilizadas
 
 ### Front-End
 - React
@@ -65,7 +65,7 @@ Desenvolver uma plataforma que auxilie os usuários na organização de sua alim
 ### API externa
 - Spoonacular API: utilizada para obter informações de receitas culinárias.
 
-## 🔗 Comunicação entre Front-End e Back-End
+## Comunicação entre Front-End e Back-End
 
 O sistema utiliza uma arquitetura cliente-servidor. O Front-End, desenvolvido em React e TypeScript, realiza requisições HTTP para os endpoints REST disponibilizados pelo Back-End em Spring Boot.
 
